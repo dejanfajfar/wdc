@@ -36,13 +36,15 @@ Another _inspiration_ was to answer the question: How long do I have to work tod
 Because this is **my** tool, I have opted for a CLI tool that can be used on all systems.
 In order to achieve this **WDC** is written in python, which is readily available on all platforms.
 
-TBD
+Tasks are stored locally in your home folder, one file per month. See [Data and limitations](#data-and-limitations).
 
 ## Changelog
 
 The changelog can be found [here](CHANGELOG.md)
 
 ## Installation
+
+**WDC** requires Python 3.11 or newer.
 
 ### From source code
 
@@ -52,16 +54,10 @@ Clone the repository:
 git clone https://github.com/dejanfajfar/wdc.git .
 ```
 
-If you have [make](https://www.gnu.org/software/make/) available then simply execute the **install** target
+Then run the following in the directory containing the ```setup.py``` file
 
 ```bash
-make install
-```
-
-If make is not available on your system then you can run the underlying python command. For that you have to navigate to the directory containing the ```setup.py``` file. In that directory execute
-
-```bash
-python setup.py install
+pip install .
 ```
 
 ### Using PIP
@@ -102,7 +98,7 @@ Details can be read at [Date and Time format wiki page](https://github.com/dejan
 - ```wdc start``` - Start a new work task
 
   [Documentation](https://github.com/dejanfajfar/wdc/wiki/com-start#start-command) | [Samples](https://github.com/dejanfajfar/wdc/wiki/com-start#examples)
-- ```wdc end``` - Adds an end time to the last task of the day
+- ```wdc end``` - Adds an end time to the most recently written entry of a month
 
   [Documentation](https://github.com/dejanfajfar/wdc/wiki/com-end#end-command) | [Samples](https://github.com/dejanfajfar/wdc/wiki/com-end#examples)
 - ```wdc list``` - List logged tasks
@@ -117,3 +113,39 @@ Details can be read at [Date and Time format wiki page](https://github.com/dejan
 - ```wdc export``` - Export tasks information
 
   [Documentation](https://github.com/dejanfajfar/wdc/wiki/com-export#export-command) | [Samples](https://github.com/dejanfajfar/wdc/wiki/com-export#examples)
+
+## Data and limitations
+
+Tasks are stored in ```~/.wdc/YYYYMM.csv```, one file per month. The fields are separated by ```;``` and there is no header row:
+
+```
+id;date;start;end;tags;message;timestamp
+```
+
+```start```, ```end``` and ```amend``` only add lines to these files. The line with the newest timestamp is the current version of a task, the others are its history.
+
+Known limitations:
+
+- Starting a task does not end the previous one.
+- ```end``` changes the entry written last to the month file, even if it belongs to another day or is an older task you have just amended.
+- ```end``` fails if there is no file for the month, ```info``` and ```amend``` fail if ```~/.wdc``` does not exist yet.
+- An invalid date passed to ```-d``` is replaced by today without a warning.
+- Avoid ```;```, ```|```, quotes and line breaks in messages and tags, they can corrupt the stored data.
+- ```list``` does not always show tasks in order of their start time.
+- After moving a task to another date with ```amend``` the old version is still listed on the old date.
+- Overlapping tasks and end times before the start time are not detected.
+
+## Development
+
+```bash
+make shell   # open a shell with the virtual environment, creating it if needed
+make init    # install or update dependencies
+make test    # run the unit tests
+make lint    # run flake8
+```
+
+Run the application from source with ```python -m wdc.runner```.
+
+## Releasing
+
+Pushing a version tag such as ```0.4.13``` publishes the release to GitHub, PyPI and Docker Hub. The same can be done by running the _Release_ workflow manually on GitHub.

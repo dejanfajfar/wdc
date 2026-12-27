@@ -26,7 +26,7 @@ Another _inspiration_ was to answer the question: How long do I have to work tod
 
 # Installation
 
-Using ```pip```
+Requires Python 3.11 or newer. Install using ```pip```
 
 ```bash
 $ pip install wdc
@@ -42,16 +42,17 @@ To log your first task simply:
 $ wdc start 0900 -m 'My first task'
 ```
 
-When you want to start another task simply start it, no need to end the current one.
+Starting a new task does not end the previous one, so end it first.
 
 ```bash
+$ wdc end -e 1030
 $ wdc start 1030 -m 'Off to the next task'
 ```
 
 You can also apply tags to the tasks beeing logged
 
 ```bash
-$ wdc start 1030 -m 'Off to the next task' -t tag01 -t tag02
+$ wdc start 1300 -m 'A tagged task' -t tag01 -t tag02
 ```
 
 # Further reading

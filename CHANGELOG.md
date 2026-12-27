@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+- Updated GitHub Actions; releases are now published from a version tag or a manual run
+- Updated development dependencies; CI tests Python 3.11 to 3.14
+- Python 3.11 or newer is now required; raised the minimum versions of runtime libraries
+
+### Fixed
+- Documentation and command help now match the behaviour of the application
+
+## [0.4.12]
+### Changed
+- Adjusted the release pipeline
+
+## [0.4.11]
 ### Fixed
 - The image on the PYPI readme page is now linked to the RAW file on GitHub
 
