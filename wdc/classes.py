@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List
 
 from wdc.time import timestamp as ts
@@ -12,7 +12,7 @@ class WdcTask(object):
     end: str
     tags: str
     description: str
-    timestamp: str = ts()
+    timestamp: str = field(default_factory=ts)
 
     def __eq__(self, other):
         return self.id == other.id

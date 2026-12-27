@@ -24,4 +24,4 @@ Status: Implemented
 - permissions/visibility: needs read access to `~/.wdc`.
 - long messages: cut to 10 characters; `..` is added to every non-empty message.
 - ordering: hours and minutes are added up for sorting, so the order can be wrong.
-- moved task: after changing the date with `amend`, the old version is still listed on the old date.
+- moved task: after moving a task to another month with `amend`, the old version is still listed on the old date.

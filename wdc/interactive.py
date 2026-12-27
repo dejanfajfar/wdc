@@ -1,0 +1,241 @@
+import shlex
+from datetime import datetime
+from typing import Callable, List, Optional
+
+import click
+from prompt_toolkit.completion import Completer, Completion
+
+from wdc.calculator import calc_workday_end
+from wdc.controller.settings import SETTINGS, get_setting
+from wdc.controller.work_day import list_tasks, running_task
+from wdc.helper import io
+from wdc.time import today
+
+SESSION_COMMANDS = {
+    'date': 'Select the working date, without argument today',
+    'help': 'Show the commands or the help of a command',
+    'exit': 'Leave the session'
+}
+DATE_COMMANDS = ['start', 'end', 'list', 'export']
+PICKER_COMMANDS = ['info', 'amend']
+
+
+def format_time(time: str) -> str:
+    return f'{time[0:2]}:{time[2:4]}'
+
+
+def status_line() -> str:
+    try:
+        date = today()
+        tasks = list_tasks(date, False)
+
+        if not tasks:
+            return ' No tasks today'
+
+        current = running_task(date)
+        if current:
+            details = [f'Running since {format_time(current.start)}']
+            if current.tags:
+                details.append(f'[{current.tags}]')
+            if current.description:
+                details.append(current.description)
+            status = ' '.join(details)
+        else:
+            status = 'No running task'
+
+        first_start = min(task.start[:4] for task in tasks)
+        workday_end = str(calc_workday_end(first_start, get_setting('break_duration'), get_setting('work_time')))
+
+        return f' {status} | Workday ends {format_time(workday_end)}'
+    except Exception:
+        return ' Cannot read the tasks or settings'
+
+
+def option_takes_value(command: click.Command, name: str) -> bool:
+    return any(isinstance(p, click.Option) and name in p.opts and not p.is_flag for p in command.params)
+
+
+def has_positional(command: click.Command, args: List[str]) -> bool:
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg.startswith('-'):
+            skip = option_takes_value(command, arg)
+        else:
+            return True
+
+    return False
+
+
+def settings_candidates(command: click.Group, words: List[str]):
+    if len(words) == 1:
+        return [(action, c.help) for action, c in command.commands.items()]
+
+    if len(words) == 2:
+        return [(name, setting.description) for name, setting in SETTINGS.items()]
+
+    return []
+
+
+class WdcCompleter(Completer):
+    def __init__(self, cli: click.Group):
+        self._cli = cli
+
+    def candidates(self, words: List[str], current: str):
+        if not words:
+            commands = {name: c.help for name, c in self._cli.commands.items()}
+            commands.update(SESSION_COMMANDS)
+            return [(f'/{name}', commands[name]) for name in sorted(commands)]
+
+        name = words[0].lstrip('/')
+
+        if name == 'help':
+            return [(command, '') for command in sorted(self._cli.commands)]
+
+        command = self._cli.commands.get(name)
+        if not command:
+            return []
+
+        if name == 'settings':
+            return settings_candidates(command, words)
+
+        if words[-1] in ('-t', '--tag'):
+            tags = {tag for task in io.read_every_task() for tag in task.tags.split(',') if tag}
+            return [(tag, '') for tag in sorted(tags)]
+
+        if option_takes_value(command, words[-1]):
+            return []
+
+        if current.startswith('-'):
+            return [(opt, p.help) for p in command.params if isinstance(p, click.Option) for opt in p.opts]
+
+        if name in PICKER_COMMANDS and not has_positional(command, words[1:]):
+            tasks = {task.id: task for task in io.read_every_task()}
+            return [(t.id, f'{t.date} {format_time(t.start)} {t.description}') for t in reversed(tasks.values())]
+
+        return []
+
+    def get_completions(self, document, complete_event):
+        # A completion which finishes after the input was sent would otherwise stay open
+        if not document.text_before_cursor and not complete_event.completion_requested:
+            return
+
+        words = document.text_before_cursor.split()
+        current = ''
+        if words and not document.text_before_cursor[-1].isspace():
+            current = words.pop()
+
+        try:
+            candidates = self.candidates(words, current)
+        except Exception:
+            return
+
+        for text, description in candidates:
+            if text.startswith(current):
+                yield Completion(text, start_position=-len(current), display_meta=description or '')
+
+
+class Session(object):
+    def __init__(self, cli: click.Group, picker: Callable, settings_editor: Callable):
+        self._cli = cli
+        self._picker = picker
+        self._settings_editor = settings_editor
+        # None follows the current day, also past midnight
+        self.date: Optional[str] = None
+        self.prefill = ''
+        self.running = True
+
+    @property
+    def working_date(self) -> str:
+        return self.date or today()
+
+    @property
+    def prompt(self) -> str:
+        return f'wdc {self.date}> ' if self.date else 'wdc> '
+
+    def handle(self, line: str) -> None:
+        self.safely(self._dispatch, line.strip())
+
+    def safely(self, action: Callable, argument: str) -> None:
+        try:
+            action(argument)
+        except click.ClickException as error:
+            error.show()
+        except (click.Abort, KeyboardInterrupt):
+            click.echo('Aborted')
+        except Exception as error:
+            click.secho(f'Error: {error}', fg='red')
+
+    def _dispatch(self, line: str) -> None:
+        if not line:
+            return
+
+        if not line.startswith('/'):
+            click.echo('Commands start with /, see /help')
+            return
+
+        args = shlex.split(line[1:])
+        if not args:
+            self._help([])
+            return
+
+        name, args = args[0], args[1:]
+
+        if name == 'exit':
+            self.running = False
+        elif name == 'help':
+            self._help(args)
+        elif name == 'date':
+            self._select_date(args)
+        elif name == 'settings' and not args:
+            self._settings_editor()
+        elif name in self._cli.commands:
+            self._run(name, args)
+        else:
+            click.echo(f'Unknown command /{name}, see /help')
+
+    def _help(self, args: List[str]) -> None:
+        if args:
+            self._run(args[0].lstrip('/'), ['--help'])
+            return
+
+        commands = {name: c.help for name, c in self._cli.commands.items()}
+        commands.update(SESSION_COMMANDS)
+        for name in sorted(commands):
+            click.echo(f'  /{name:<8} {commands[name]}')
+
+    def _select_date(self, args: List[str]) -> None:
+        if not args:
+            self.date = None
+            return
+
+        try:
+            date = datetime.strptime(args[0], '%Y-%m-%d').strftime('%Y-%m-%d')
+        except ValueError:
+            click.echo(f'{args[0]} is not a valid date, use YYYY-MM-DD')
+            return
+
+        self.date = None if date == today() else date
+
+    def _run(self, name: str, args: List[str]) -> None:
+        command = self._cli.commands.get(name)
+
+        if name in PICKER_COMMANDS and '--help' not in args and not has_positional(command, args):
+            tasks = list_tasks(self.working_date, False)
+            if not tasks:
+                click.echo('No tasks found')
+                return
+
+            self._picker(tasks, lambda task_id: self._run_picked(name, args, task_id))
+            return
+
+        defaults = {command_name: {'date': self.working_date} for command_name in DATE_COMMANDS}
+        self._cli.main([name] + args, prog_name='wdc', standalone_mode=False, default_map=defaults, obj={})
+
+    def _run_picked(self, name: str, args: List[str], task_id: str) -> None:
+        if name == 'amend' and not args:
+            self.prefill = f'/amend {task_id} '
+            return
+
+        self._run(name, [task_id] + args)

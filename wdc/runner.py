@@ -1,4 +1,5 @@
 import os
+import sys
 from typing import List
 
 import click
@@ -7,11 +8,21 @@ import termtables as tt
 from colored import fg, bg, attr
 
 from wdc.classes import WdcTask
+from wdc.controller.settings import SETTINGS, get_setting, set_setting, reset_setting
 from wdc.controller.export_import import export_tasks, ExportType
 from wdc.exceptions import WdcError
 from wdc.time import is_time_valid, is_date_valid, today, WdcTime
+from wdc.tui import run_session
+from wdc.version import app_version
 from wdc.calculator import calc_workday_end
 from wdc.controller.work_day import start_work_task, list_tasks, end_last_task, WdcTaskInfo, get_task_info, amend_task
+
+
+def setting_value(name):
+    try:
+        return get_setting(name)
+    except ValueError as error:
+        raise click.ClickException(str(error))
 
 
 def validate_break_duration_callback(ctx, param, value):
@@ -132,14 +143,21 @@ def handle_error(error: WdcError) -> None:
     print_error(error)
 
 
-@click.group()
+@click.group(invoke_without_command=True)
 @click.option('--debug/--no-debug', default=False)
-@click.version_option(version='0.1')
+@click.version_option(version=app_version(), prog_name='wdc')
 @click.pass_context
 def cli(ctx, debug):
     ctx.ensure_object(dict)
 
     ctx.obj['DEBUG'] = debug
+
+    if ctx.invoked_subcommand is None:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            run_session(cli)
+        else:
+            click.echo(ctx.get_help())
+            ctx.exit(2)
 
 
 @cli.command()
@@ -151,19 +169,18 @@ def cli(ctx, debug):
 @click.option(
     '-b',
     '--break_duration',
-    default=30,
-    show_default=True,
+    default=lambda: setting_value('break_duration'),
+    show_default='setting break_duration',
     callback=validate_break_duration_callback,
     type=int,
     help='The optional duration of the lunch break in minutes, must be a positive number')
 @click.option(
     '-d',
     '--workday_duration',
-    default='0745',
-    show_default=True,
+    default=lambda: setting_value('work_time'),
+    show_default='setting work_time',
     type=str,
     callback=validate_time_callback,
-    required=True,
     help='The optional duration of the standard workday given in hhmm format')
 def calc(ctx, workday_start, break_duration, workday_duration):
     """Calculate the end time of the working day"""
@@ -215,7 +232,10 @@ def start(ctx, task_start, end, tag, message, date):
         print_error(f'Start time {task_start} of the task is an impossible time')
         ctx.exit()
 
-    start_work_task(task_start, end, list(tag), message, date)
+    previous = start_work_task(task_start, end, list(tag), message, date)
+
+    if previous:
+        print_info(f'Ended task {previous.id} at {task_start[:4]}')
 
 
 @cli.command('list')
@@ -259,7 +279,7 @@ def list_all(ctx, date, all):
     '--date',
     callback=validate_date_callback,
     type=str,
-    help='The date for which the last task should be closed')
+    help='The date for which the running task should be closed')
 @click.option(
     '-e',
     '--end',
@@ -269,8 +289,9 @@ def list_all(ctx, date, all):
     callback=validate_time_callback,
     help='The time at which the work task was finished')
 def end(ctx, date, end):
-    """Set the end time of the most recently written task"""
-    end_last_task(date, end)
+    """End the running task of a day"""
+    if not end_last_task(date, end):
+        print_warning('No running task found')
 
 
 @cli.command()
@@ -398,6 +419,39 @@ def export(ctx, date, output, csv, pipe, raw):
 
     if pipe:
         print(result)
+
+
+@cli.group('settings', invoke_without_command=True)
+@click.pass_context
+def settings_group(ctx):
+    """Show and change the settings"""
+    if ctx.invoked_subcommand is None:
+        tt.print(
+            [[name, str(setting_value(name)), setting.description] for name, setting in SETTINGS.items()],
+            header=['Name', 'Value', 'Description'],
+            style=tt.styles.thin_thick
+        )
+
+
+@settings_group.command('set')
+@click.argument('name')
+@click.argument('value')
+def settings_set(name, value):
+    """Change a setting"""
+    try:
+        set_setting(name, value)
+    except ValueError as error:
+        print_error(error)
+
+
+@settings_group.command('reset')
+@click.argument('name')
+def settings_reset(name):
+    """Restore the default of a setting"""
+    try:
+        reset_setting(name)
+    except ValueError as error:
+        print_error(error)
 
 
 if __name__ == '__main__':

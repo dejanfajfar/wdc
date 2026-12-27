@@ -23,7 +23,10 @@ The app reads and writes `~/.wdc`. When trying it out, set `HOME` to a temporary
 ## Layout
 
 - `wdc/runner.py`: `click` commands, input validation and output
-- `wdc/controller/`: task logic (`work_day.py`) and export (`export_import.py`)
+- `wdc/interactive.py`: interactive session, completion and status line, runs the `click` commands
+- `wdc/tui.py`: full screen view of the interactive mode (`prompt_toolkit`)
+- `wdc/settings_dialog.py`: settings dialog of the interactive mode
+- `wdc/controller/`: task logic (`work_day.py`), export (`export_import.py`) and settings (`settings.py`, new settings go into `SETTINGS`)
 - `wdc/helper/io.py`: CSV persistence
 - `wdc/classes.py`: `WdcTask`
 - `wdc/time.py`: date and time validation, `WdcTime`
@@ -73,7 +76,10 @@ Implementing:
 
 ## Git and releases
 
-- Work on a branch and merge into `master` through a pull request
+- This repository uses trunk-based development, `master` is the trunk. Integrate small changes often and keep branches, if used, short-lived
+- Keep `master` releasable: run `make lint test` before merging or pushing to it
+- Merging or pushing to `master` does not release anything
+- A new version is only released by increasing the version: push a tag higher than the latest one, such as `0.4.13`, which publishes to GitHub, PyPI and Docker Hub. The Release workflow can also be run manually with the new version
+- Never push tags or run the Release workflow without being asked
 - Runtime dependencies are declared in `setup.py`, development pins in `requirements.txt`
-- Pushing a tag like `0.4.13` publishes to GitHub, PyPI and Docker Hub. Never push tags or run the Release workflow without being asked
 - `origin/feature/stats` is an unmerged rewrite of parts of the core. Its statistics features are tracked in issue #15

@@ -6,7 +6,7 @@ Status: Implemented
 - Log the start of a work task with as little typing as possible.
 
 ## Non-goals
-- Ending or changing earlier tasks.
+- Changing earlier tasks, apart from ending the running one.
 - Detecting overlapping tasks.
 
 ## Acceptance Criteria
@@ -14,6 +14,7 @@ Status: Implemented
 - [x] Given `-d YYYY-MM-DD`, when the command is run, then the task is stored for that date.
 - [x] Given `-e hhmm`, when the command is run, then the task is stored with that end time.
 - [x] Given `-m` and one or more `-t`, when the command is run, then the message and the alphabetically sorted tags are stored.
+- [x] Given a running task on that day which did not start later, when a task is started, then the running task ends at the new start time.
 - [x] Given an invalid start time, when the command is run, then an error is shown and nothing is stored.
 
 ## Edge Cases
@@ -22,9 +23,6 @@ Status: Implemented
 - concurrency/race: there is no file locking.
 - permissions/visibility: `~/.wdc` is created if missing.
 - invalid date: silently replaced by today.
-- previous task: stays open.
+- earlier start: a task starting before the running one leaves it open.
 - end before start: accepted.
 - special characters: `;`, `|`, quotes and line breaks can corrupt the stored data.
-
-## Open Questions
-- Should starting a task end the previous one? `feature/stats` does this.

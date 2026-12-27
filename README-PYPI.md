@@ -42,10 +42,9 @@ To log your first task simply:
 $ wdc start 0900 -m 'My first task'
 ```
 
-Starting a new task does not end the previous one, so end it first.
+When you want to start another task simply start it, this ends the running one.
 
 ```bash
-$ wdc end -e 1030
 $ wdc start 1030 -m 'Off to the next task'
 ```
 
@@ -54,6 +53,10 @@ You can also apply tags to the tasks beeing logged
 ```bash
 $ wdc start 1300 -m 'A tagged task' -t tag01 -t tag02
 ```
+
+# Interactive mode
+
+Run ```wdc``` without a command and enter commands such as ```/start 0900```. ```/help``` lists them.
 
 # Further reading
 

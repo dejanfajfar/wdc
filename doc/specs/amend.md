@@ -14,7 +14,7 @@ Status: Implemented
 - [x] Given an option is left out, when the command is run, then that value is kept.
 - [x] Given `-t`, when the command is run, then the given tags replace the existing ones.
 - [x] Given an unknown id, when the command is run, then an error is shown.
-- [ ] Given a task was moved to another date, when the old date is listed, then the task is not shown.
+- [ ] Given a task was moved to another date, when the old date is listed, then the task is not shown. (Works within the same month only.)
 
 ## Edge Cases
 - null/empty: without options an identical version with a new timestamp is stored. Fails with a traceback if `~/.wdc` does not exist.

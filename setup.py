@@ -48,7 +48,8 @@ setup(
     install_requires=[
         'click>=8.5',
         'termtables>=0.2.4',
-        'colored>=2.3'
+        'colored>=2.3',
+        'prompt_toolkit>=3.0.52'
     ],
 
     classifiers=[

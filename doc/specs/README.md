@@ -20,6 +20,8 @@ One file per feature, based on [`_template.md`](_template.md), which follows thi
 | [export](export.md) | Export to JSON or CSV |
 | [storage](storage.md) | Local data storage |
 | [date-and-time](date-and-time.md) | Input formats |
+| [interactive-mode](interactive-mode.md) | Interactive session |
+| [settings](settings.md) | View and change settings |
 
 ## Draft
 

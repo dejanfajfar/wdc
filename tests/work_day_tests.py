@@ -5,11 +5,12 @@ from wdc.controller.work_day import start_work_task, list_tasks, WdcTaskInfo, ge
 from wdc.classes import WdcTask
 
 
+@patch('wdc.controller.work_day.read_all_tasks', return_value=[])
 class StartWorkdayTaskFixture(unittest.TestCase):
 
     @freeze_time('2019-10-25')
     @patch('wdc.controller.work_day.write_task')
-    def test_only_start_given(self, mock_write_line):
+    def test_only_start_given(self, mock_write_line, _):
         start_work_task('0800', '', [], '', '')
 
         mock_write_line.assert_called()
@@ -22,7 +23,7 @@ class StartWorkdayTaskFixture(unittest.TestCase):
         self.assertEqual('', call_args.description)
 
     @patch('wdc.controller.work_day.write_task')
-    def test_all_parameters_given(self, mock_append_line):
+    def test_all_parameters_given(self, mock_append_line, _):
         start_work_task('0800', '0815', ['t1', 't2'], 'description', '2020-10-25')
 
         mock_append_line.assert_called()
@@ -35,7 +36,7 @@ class StartWorkdayTaskFixture(unittest.TestCase):
         self.assertEqual('description', call_args.description)
 
     @patch('wdc.controller.work_day.write_task')
-    def test_no_end_time_given(self, mock_append_line):
+    def test_no_end_time_given(self, mock_append_line, _):
         start_work_task('0800', '', ['t1', 't2'], 'description', '2020-10-25')
 
         mock_append_line.assert_called()
@@ -48,7 +49,7 @@ class StartWorkdayTaskFixture(unittest.TestCase):
         self.assertEqual('description', call_args.description)
 
     @patch('wdc.controller.work_day.write_task')
-    def test_no_tags_given(self, mock_append_line):
+    def test_no_tags_given(self, mock_append_line, _):
         start_work_task('0800', '0815', [], 'description', '2020-10-25')
 
         mock_append_line.assert_called()
@@ -61,7 +62,7 @@ class StartWorkdayTaskFixture(unittest.TestCase):
         self.assertEqual('description', call_args.description)
 
     @patch('wdc.controller.work_day.write_task')
-    def test_no_description_given(self, mock_append_line):
+    def test_no_description_given(self, mock_append_line, _):
         start_work_task('0800', '0815', ['t1', 't2'], '', '2020-10-25')
 
         mock_append_line.assert_called()
@@ -75,7 +76,7 @@ class StartWorkdayTaskFixture(unittest.TestCase):
 
     @freeze_time('2019-10-25')
     @patch('wdc.controller.work_day.write_task')
-    def test_no_date_then_today(self, mock_append_line):
+    def test_no_date_then_today(self, mock_append_line, _):
         start_work_task('0800', '0815', ['t1', 't2'], 'description', '')
 
         mock_append_line.assert_called()
@@ -87,13 +88,13 @@ class StartWorkdayTaskFixture(unittest.TestCase):
         self.assertEqual('t1,t2', call_args.tags)
         self.assertEqual('description', call_args.description)
 
-    def test_invalid_start_time(self):
+    def test_invalid_start_time(self, _):
         self.assertRaises(ValueError, start_work_task, '9999', '', [], '', '')
 
-    def test_invalid_end_time(self):
+    def test_invalid_end_time(self, _):
         self.assertRaises(ValueError, start_work_task, '0800', '9999', [], '', '')
 
-    def test_invalid_date(self):
+    def test_invalid_date(self, _):
         self.assertRaises(ValueError, start_work_task, '0800', '', [], '', '9999-99-99')
 
 

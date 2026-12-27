@@ -1,0 +1,176 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from freezegun import freeze_time
+from prompt_toolkit.application import create_app_session
+from prompt_toolkit.completion import CompleteEvent
+from prompt_toolkit.document import Document
+from prompt_toolkit.input import DummyInput
+from prompt_toolkit.output import DummyOutput
+
+from wdc.controller.work_day import end_last_task, list_tasks, running_task, start_work_task
+from wdc.interactive import Session, WdcCompleter, status_line
+from wdc.runner import cli
+from wdc.tui import Tui, tasks_text
+
+
+class TempHomeFixture(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name) / '.wdc'
+        patcher = patch('wdc.helper.io.HOME_DIR_PATH', self.home)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+@freeze_time('2020-10-25 12:00')
+class RunningTaskFixture(TempHomeFixture):
+    def tasks(self):
+        return {t.description: (t.start, t.end) for t in list_tasks('2020-10-25', False)}
+
+    def test_start_ends_the_running_task(self):
+        start_work_task('0800', '', [], 'first', '')
+        start_work_task('0900', '', [], 'second', '')
+
+        self.assertEqual({'first': ('0800', '0900'), 'second': ('0900', '')}, self.tasks())
+
+    def test_earlier_start_keeps_the_running_task_open(self):
+        start_work_task('0900', '', [], 'running', '')
+        start_work_task('0700', '0800', [], 'earlier', '')
+
+        self.assertEqual(('0900', ''), self.tasks()['running'])
+
+    def test_end_closes_the_running_task_and_not_the_last_written(self):
+        start_work_task('0900', '', [], 'running', '')
+        start_work_task('0700', '0800', [], 'earlier', '')
+        end_last_task('2020-10-25', '1000')
+
+        self.assertEqual({'running': ('0900', '1000'), 'earlier': ('0700', '0800')}, self.tasks())
+
+    def test_end_without_running_task_writes_nothing(self):
+        self.assertIsNone(end_last_task('2020-10-25', '1000'))
+        self.assertIsNone(running_task('2020-10-25'))
+
+
+class SessionFixture(TempHomeFixture):
+    def setUp(self):
+        super().setUp()
+        self.picked = None
+        self.session = Session(cli, picker=lambda tasks, done: done(self.picked), settings_editor=lambda: None)
+
+    def test_selected_date_is_the_default(self):
+        self.session.handle('/date 2020-10-20')
+        self.session.handle('/start 0800 -m "code review"')
+        self.session.handle('/start 0900 -d 2020-10-21')
+
+        self.assertEqual('wdc 2020-10-20> ', self.session.prompt)
+        self.assertEqual('code review', list_tasks('2020-10-20', False)[0].description)
+        self.assertEqual(1, len(list_tasks('2020-10-21', False)))
+
+    def test_invalid_date_keeps_the_selection(self):
+        self.session.handle('/date 2020-02-31')
+
+        self.assertIsNone(self.session.date)
+
+    def test_errors_do_not_end_the_session(self):
+        for line in ['/start', '/start 0800 -m "open', '/calc 99', '/nope', '/info x', 'hello']:
+            self.session.handle(line)
+
+        self.assertTrue(self.session.running)
+
+    def test_exit(self):
+        self.session.handle('/exit')
+
+        self.assertFalse(self.session.running)
+
+    @freeze_time('2020-10-25 12:00')
+    def test_amend_uses_the_picker(self):
+        self.session.handle('/start 0800')
+        self.picked = list_tasks('2020-10-25', False)[0].id
+
+        self.session.handle('/amend')
+        self.assertEqual(f'/amend {self.picked} ', self.session.prefill)
+
+        self.session.handle('/amend -m changed')
+        self.assertEqual('changed', list_tasks('2020-10-25', False)[0].description)
+
+    @freeze_time('2020-10-25 12:00')
+    def test_status_line(self):
+        self.assertEqual(' No tasks today', status_line())
+
+        self.session.handle('/start 0800 -t dev -m review')
+
+        self.assertEqual(' Running since 08:00 [dev] review | Workday ends 16:15', status_line())
+
+    def test_settings_completion(self):
+        completer = WdcCompleter(cli)
+
+        def complete(text):
+            return [c.text for c in completer.get_completions(Document(text), CompleteEvent())]
+
+        self.assertEqual(['set', 'reset'], complete('/settings '))
+        self.assertEqual(['work_time'], complete('/settings set w'))
+
+    @freeze_time('2020-10-25 12:00')
+    def test_status_line_uses_the_settings(self):
+        self.session.handle('/settings set work_time 0800')
+        self.session.handle('/settings set break_duration 0')
+        self.session.handle('/start 0800')
+
+        self.assertTrue(status_line().endswith('Workday ends 16:00'))
+
+    def test_completion(self):
+        self.session.handle('/start 0800 -t dev')
+        completer = WdcCompleter(cli)
+
+        def complete(text):
+            return [c.text for c in completer.get_completions(Document(text), CompleteEvent())]
+
+        self.assertEqual([], complete(''))
+        self.assertEqual(['/start'], complete('/st'))
+        self.assertEqual(['dev'], complete('/start 0900 -t '))
+        self.assertIn('--message', complete('/start 0900 --m'))
+        self.assertEqual(1, len(complete('/info ')))
+
+
+class TuiFixture(TempHomeFixture):
+    def setUp(self):
+        super().setUp()
+        session = create_app_session(input=DummyInput(), output=DummyOutput())
+        session.__enter__()
+        self.addCleanup(session.__exit__, None, None, None)
+        self.tui = Tui(cli)
+
+    def enter(self, line):
+        self.tui.input.text = line
+        self.tui.submit()
+
+    def test_command_output_is_shown(self):
+        self.enter('/calc 0800')
+        self.enter('/nope')
+
+        self.assertIn('wdc> /calc 0800\n1615', self.tui.output)
+        self.assertIn('Unknown command /nope', self.tui.output)
+
+    @freeze_time('2020-10-25 12:00')
+    def test_today_column(self):
+        self.enter('/start 0800 -t dev -m review')
+
+        self.assertIn('08:00         dev        review', ''.join(f[1] for f in tasks_text()))
+
+    @freeze_time('2020-10-25 12:00')
+    def test_amend_prefills_the_input(self):
+        self.enter('/start 0800')
+        task_id = list_tasks('2020-10-25', False)[0].id
+
+        self.tui.session._run_picked('amend', [], task_id)
+        self.tui._apply_prefill()
+
+        self.assertEqual(f'/amend {task_id} ', self.tui.input.text)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,9 +1,9 @@
-from wdc.helper.io import read_all_tasks, last_task, write_task, find_tasks, array_to_tags_string
+from wdc.helper.io import read_all_tasks, write_task, find_tasks, array_to_tags_string
 from wdc.classes import WdcTask
 from wdc.helper.hash import generate_hash
 from wdc.time import WdcTime, today, is_date_valid, is_time_valid, timestamp
 
-from typing import List
+from typing import List, Optional
 
 
 class WdcTaskInfo(object):
@@ -34,7 +34,25 @@ def sort_by_time(tasks: List[WdcTask], descending: bool = False) -> List[WdcTask
     return sorted(tasks, key=lambda t: hash(WdcTime(t.start)), reverse=descending)
 
 
-def start_work_task(start_time: str, end_time: str, tags: List[str], description: str, date: str):
+def latest_versions(tasks: List[WdcTask]) -> List[WdcTask]:
+    latest = {}
+    for task in tasks:
+        if task.id not in latest or int(latest[task.id].timestamp) <= int(task.timestamp):
+            latest[task.id] = task
+
+    return list(latest.values())
+
+
+def running_task(date: str, not_after: str = '2359') -> Optional[WdcTask]:
+    """The open task of the day with the latest start which is not later than not_after"""
+    candidates = [t for t in latest_versions(read_all_tasks(date))
+                  if t.date == date and t.end == '' and t.start[:4] <= not_after[:4]]
+
+    return max(candidates, key=lambda t: (t.start[:4], int(t.timestamp)), default=None)
+
+
+def start_work_task(start_time: str, end_time: str, tags: List[str], description: str,
+                    date: str) -> Optional[WdcTask]:
     start = WdcTime(start_time)
     end = WdcTime(end_time) if end_time else None
 
@@ -55,10 +73,19 @@ def start_work_task(start_time: str, end_time: str, tags: List[str], description
         description=description
     )
 
+    previous = running_task(date, str(start))
+
+    if previous:
+        previous.end = str(start)
+        previous.timestamp = timestamp()
+        write_task(previous)
+
     write_task(task_data)
 
+    return previous
 
-def end_last_task(date: str, time: str):
+
+def end_last_task(date: str, time: str) -> Optional[WdcTask]:
     if not is_date_valid(date):
         raise ValueError(f'{date} is not a valid date format')
 
@@ -68,12 +95,14 @@ def end_last_task(date: str, time: str):
     if not is_time_valid(time):
         raise ValueError(f'{date} is not a valid date format')
 
-    task = last_task(date)
+    task = running_task(date)
 
-    task.end = time
-    task.timestamp = timestamp()
+    if task:
+        task.end = time
+        task.timestamp = timestamp()
+        write_task(task)
 
-    write_task(task)
+    return task
 
 
 def list_tasks(date: str, show_all: bool) -> List[WdcTask]:
@@ -82,23 +111,10 @@ def list_tasks(date: str, show_all: bool) -> List[WdcTask]:
 
     tasks = read_all_tasks(date)
 
-    tasks = list(filter(lambda t: t.date == date, tasks))
-
     if show_all:
-        return sorted(tasks, key=lambda t: int(t.timestamp))
+        return sorted([t for t in tasks if t.date == date], key=lambda t: int(t.timestamp))
 
-    else:
-        return_tasks = {}
-        for task in tasks:
-            if task.id not in return_tasks:
-                return_tasks[task.id] = task
-            else:
-                if int(return_tasks[task.id].timestamp) < int(task.timestamp):
-                    return_tasks[task.id] = task
-                else:
-                    continue
-
-        return sort_by_time(return_tasks.values())
+    return sort_by_time([t for t in latest_versions(tasks) if t.date == date])
 
 
 def get_task_info(task_id: str) -> WdcTaskInfo:

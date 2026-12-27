@@ -88,6 +88,39 @@ Details can be read at [Date and Time format wiki page](https://github.com/dejan
 
 ...
 
+## Interactive mode
+
+Run ```wdc``` without a command to start a session. Enter the commands with a leading ```/```, with the same options as on the command line:
+
+```
+wdc> /start 0900 -t dev -m 'code review'
+wdc> /end -e 1030
+```
+
+- The view is full screen: a header with logo and version, the command output and input on the left, today's tasks on the right and the status line at the bottom. The right column is hidden below 100 columns. PageUp and PageDown scroll the output.
+- The status line shows the running task and the expected end of the workday (first start plus the work time and break from the settings).
+- ```/info``` and ```/amend``` without an id let you pick a task.
+- ```/date 2020-10-25``` selects the working date, ```/date``` returns to today.
+- Commands, options, tags and task ids are completed, and the input history is kept in ```~/.wdc/history```.
+- ```/help``` lists the commands, ```/exit``` or Ctrl+D leaves the session.
+
+## Settings
+
+The settings are used by ```calc``` and the status line. ```wdc settings``` lists them. In interactive mode ```/settings``` opens a dialog to edit them.
+
+```bash
+wdc settings set work_time 0800
+wdc settings set break_duration 45
+wdc settings reset work_time
+```
+
+| Name | Default | Description |
+|---|---|---|
+| ```work_time``` | ```0745``` | Duration of a workday (hhmm) |
+| ```break_duration``` | ```30``` | Duration of the break in minutes |
+
+The values are stored in ```~/.wdc/settings.toml```.
+
 ## Commands
 
 **WDC** supports the following command:
@@ -98,7 +131,7 @@ Details can be read at [Date and Time format wiki page](https://github.com/dejan
 - ```wdc start``` - Start a new work task
 
   [Documentation](https://github.com/dejanfajfar/wdc/wiki/com-start#start-command) | [Samples](https://github.com/dejanfajfar/wdc/wiki/com-start#examples)
-- ```wdc end``` - Adds an end time to the most recently written entry of a month
+- ```wdc end``` - Adds an end time to the running task of a day
 
   [Documentation](https://github.com/dejanfajfar/wdc/wiki/com-end#end-command) | [Samples](https://github.com/dejanfajfar/wdc/wiki/com-end#examples)
 - ```wdc list``` - List logged tasks
@@ -126,13 +159,11 @@ id;date;start;end;tags;message;timestamp
 
 Known limitations:
 
-- Starting a task does not end the previous one.
-- ```end``` changes the entry written last to the month file, even if it belongs to another day or is an older task you have just amended.
-- ```end``` fails if there is no file for the month, ```info``` and ```amend``` fail if ```~/.wdc``` does not exist yet.
+- ```info``` and ```amend``` fail if ```~/.wdc``` does not exist yet.
 - An invalid date passed to ```-d``` is replaced by today without a warning.
 - Avoid ```;```, ```|```, quotes and line breaks in messages and tags, they can corrupt the stored data.
 - ```list``` does not always show tasks in order of their start time.
-- After moving a task to another date with ```amend``` the old version is still listed on the old date.
+- After moving a task to another month with ```amend``` the old version is still listed on the old date.
 - Overlapping tasks and end times before the start time are not detected.
 
 ## Development
