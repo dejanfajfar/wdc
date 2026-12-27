@@ -6,21 +6,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- Full screen interactive mode, started with ```wdc```
-- ```settings``` command to configure the work time and break duration used by ```calc``` and the status line, editable in a dialog in interactive mode
-- ```start``` ends the running task
-- ```end``` ends the running task of the day instead of the last written entry, and no longer fails without tasks
-- New tasks get the time of writing as timestamp
-- A task moved to another day of the same month is no longer listed on the old day
+- Full-screen interactive mode started with ```wdc```, featuring:
+  - Sticky header with logo and version, status footer with the running task and workday end
+  - Two-column layout with command output and input on the left (scrollable with PageUp/PageDown) and today's booked tasks on the right (hidden below 100 columns)
+  - Slash commands (```/calc```, ```/start```, ```/end```, ```/list```, ```/info```, ```/amend```, ```/export```, ```/settings```, ```/date```, ```/help```, ```/exit```)
+  - ```/date``` to select the working date for the session
+  - Task picker for ```/info``` and ```/amend``` when no task id is given
+  - Autocomplete for commands, options, tags, task ids and settings, plus persistent input history in ```~/.wdc/history```
+- ```settings``` command (and ```/settings``` modal dialog in interactive mode) to view, edit and reset ```work_time``` and ```break_duration``` in ```~/.wdc/settings.toml```, used by ```calc``` and the status line
+- ```prompt_toolkit``` runtime dependency
+- Feature specifications in ```doc/specs/```
 
 ### Changed
+- ```start``` now automatically ends the running task of the same day (unless that task started later)
 - Updated GitHub Actions; releases are now published from a version tag or a manual run
 - Updated development dependencies; CI tests Python 3.11 to 3.14
 - Python 3.11 or newer is now required; raised the minimum versions of runtime libraries
+- ```make``` now lists available targets by default, ```make shell``` opens a shell with the venv active, and ```make install``` uses ```pip install .```
 
 ### Fixed
+- ```end``` now ends the running task of the day instead of the last written entry, and shows a warning when there is no running task or month file
+- New tasks get the time of writing as their timestamp instead of the time the module was loaded
+- A task moved to another day within the same month is no longer listed on the old day
+- ```info``` and ```amend``` no longer fail when ```~/.wdc``` does not exist yet
+- Source distribution packages now include ```version``` and ```README-PYPI.md``` via ```MANIFEST.in```
+- ```wdc --version``` shows the real version instead of ```0.1```
 - Documentation and command help now match the behaviour of the application
-- ```wdc --version``` shows the real version
 
 ## [0.4.12]
 ### Changed
