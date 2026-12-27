@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - Full-screen interactive mode started with ```wdc```, featuring:
-  - Sticky header with logo and version, status footer with mode indicator (```[Working]``` / ```[Idle]```), live elapsed-time ticker (```00:MM:SS``` for the first 15 minutes, then ```HH:MM```) and remaining work time countdown based on booked tasks
+  - Sticky header with logo and version, status footer with mode indicator (```[Working]``` / ```[Break]``` / ```[Idle]```), live elapsed-time ticker (```00:MM:SS``` for the first 15 minutes, then ```HH:MM```) and remaining work time countdown based on booked work tasks
   - Two-column layout with command output and input on the left (scrollable with PageUp/PageDown) and today's booked tasks on the right (hidden below 100 columns)
-  - Slash commands (```/calc```, ```/start```, ```/end```, ```/list```, ```/info```, ```/amend```, ```/export```, ```/settings```, ```/date```, ```/help```, ```/exit```)
+  - Slash commands (```/calc```, ```/start```, ```/end```, ```/list```, ```/info```, ```/amend```, ```/export```, ```/settings```, ```/date```, ```/pause```, ```/help```, ```/exit```)
   - ```/date``` to select the working date for the session
+  - ```/pause [hhmm]``` to end the active task and start a break (tagged ```break```), pausing the remaining work time countdown and showing a large live countdown from ```break_duration```
   - Optional start time for ```/start``` (defaults to the current time, same as ```/end``` without ```-e```)
   - Task picker for ```/info``` and ```/amend``` when no task id is given
   - Autocomplete for commands, options, tags, task ids and settings, plus persistent input history in ```~/.wdc/history```

@@ -14,7 +14,7 @@ from wdc.controller.work_day import end_last_task, list_tasks, running_task, sta
 from wdc.interactive import Session, WdcCompleter, status_fragments, status_line
 from wdc.runner import cli
 from wdc.themes import get_theme
-from wdc.tui import Tui, current_style, tasks_text
+from wdc.tui import Tui, break_countdown_fragments, current_style, tasks_text
 
 
 class TempHomeFixture(unittest.TestCase):
@@ -155,8 +155,44 @@ class SessionFixture(TempHomeFixture):
         self.session.handle('/start 0800')
         self.assertEqual('class:mode.working', status_fragments()[0][0])
 
-        self.session.handle('/end -e 1000')
+        self.session.handle('/pause 1000')
+        self.assertEqual('class:mode.break', status_fragments()[0][0])
+
+        self.session.handle('/end -e 1030')
         self.assertEqual('class:mode.idle', status_fragments()[0][0])
+
+    def test_pause_lifecycle_and_remaining_time(self):
+        with freeze_time('2020-10-25 10:00'):
+            self.session.handle('/start 0800 -m work')
+            self.assertEqual(' [Working] 02:00 work | Remaining 05:45', status_line())
+
+            self.session.handle('/pause')
+            self.assertEqual(' [Break] 00:00:00 | Remaining 05:45', status_line())
+
+        # During break, remaining time stays paused at 05:45
+        with freeze_time('2020-10-25 10:30'):
+            self.assertEqual(' [Break] 00:30 | Remaining 05:45', status_line())
+
+            # Starting a new task ends the break and returns to Working
+            self.session.handle('/start -m resume')
+            self.assertEqual(' [Working] 00:00:00 resume | Remaining 05:45', status_line())
+
+        # Pausing again and calling /end puts the app into Idle
+        with freeze_time('2020-10-25 11:00'):
+            self.session.handle('/pause')
+            self.session.handle('/pause')  # already on break
+            self.assertEqual(' [Break] 00:00:00 | Remaining 05:15', status_line())
+
+            self.session.handle('/end')
+            self.assertEqual(' [Idle] | Remaining 05:15', status_line())
+
+        tasks = {(t.start, t.end, t.tags) for t in list_tasks('2020-10-25', False)}
+        self.assertEqual({
+            ('0800', '1000', ''),
+            ('1000', '1030', 'break'),
+            ('1030', '1100', ''),
+            ('1100', '1100', 'break')
+        }, tasks)
 
     def test_status_line_elapsed_precision(self):
         with freeze_time('2020-10-25 12:00:00'):
@@ -235,9 +271,18 @@ class TuiFixture(TempHomeFixture):
 
     @freeze_time('2020-10-25 12:00')
     def test_today_column(self):
+        self.enter('/settings set work_time 0800')
         self.enter('/start 0800 -t dev -m review')
+        self.enter('/pause 1000')
+        rendered = ''.join(f[1] for f in tasks_text())
 
-        self.assertIn('08:00         dev        review', ''.join(f[1] for f in tasks_text()))
+        self.assertIn('25%', rendered)
+        self.assertIn('█', rendered)
+        self.assertIn('░', rendered)
+        self.assertIn('Start  Tags          Message', rendered)
+        self.assertIn('08:00  dev           review', rendered)
+        self.assertIn('10:00  BREAK         ', rendered)
+        self.assertNotIn('Id', rendered)
 
     @freeze_time('2020-10-25 12:00')
     def test_amend_prefills_the_input(self):
@@ -248,6 +293,30 @@ class TuiFixture(TempHomeFixture):
         self.tui._apply_prefill()
 
         self.assertEqual(f'/amend {task_id} ', self.tui.input.text)
+
+    def test_break_countdown_overlay(self):
+        self.enter('/settings set break_duration 30')
+
+        with freeze_time('2020-10-25 10:00:00'):
+            self.assertEqual([], break_countdown_fragments())
+            self.enter('/pause')
+            fragments = break_countdown_fragments()
+            self.assertEqual('class:countdown', fragments[0][0])
+            self.assertIn('Break remaining', fragments[1][1])
+
+        with freeze_time('2020-10-25 10:35:10'):
+            fragments = break_countdown_fragments()
+            self.assertEqual('class:countdown.over', fragments[0][0])
+            self.assertIn('Break overdue', fragments[1][1])
+
+            self.enter('/end')
+            self.assertEqual([], break_countdown_fragments())
+
+        with freeze_time('2020-10-25 11:00:00'):
+            self.enter('/pause')
+            self.assertNotEqual([], break_countdown_fragments())
+            self.enter('/start -m back')
+            self.assertEqual([], break_countdown_fragments())
 
 
 if __name__ == '__main__':

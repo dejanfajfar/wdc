@@ -8,15 +8,21 @@ from prompt_toolkit.completion import Completer, Completion
 from wdc.controller.settings import SETTINGS, get_setting
 from wdc.controller.work_day import list_tasks, running_task
 from wdc.helper import io
-from wdc.time import WdcTime, today
+from wdc.time import WdcTime, is_time_valid, today
 
+BREAK_TAG = 'break'
 SESSION_COMMANDS = {
     'date': 'Select the working date, without argument today',
+    'pause': 'End the active task and start a break',
     'help': 'Show the commands or the help of a command',
     'exit': 'Leave the session'
 }
 DATE_COMMANDS = ['start', 'end', 'list', 'export']
 PICKER_COMMANDS = ['info', 'amend']
+
+
+def is_break(task) -> bool:
+    return BREAK_TAG in [tag.strip().lower() for tag in task.tags.split(',') if tag.strip()]
 
 
 def format_time(time: str) -> str:
@@ -37,13 +43,14 @@ def format_elapsed(start: str, now: Optional[datetime] = None) -> str:
     return f'{hours:02d}:{minutes:02d}'
 
 
-def remaining_work_text(tasks, work_time: str, now: Optional[datetime] = None) -> str:
+def booked_work_minutes(tasks, now: Optional[datetime] = None) -> int:
     current = now or datetime.now()
-    target_minutes = int(work_time[0:2]) * 60 + int(work_time[2:4])
     now_minutes = current.hour * 60 + current.minute
 
     booked_minutes = 0
     for task in tasks:
+        if is_break(task):
+            continue
         start_minutes = int(task.start[0:2]) * 60 + int(task.start[2:4])
         if task.end:
             end_minutes = int(task.end[0:2]) * 60 + int(task.end[2:4])
@@ -51,7 +58,12 @@ def remaining_work_text(tasks, work_time: str, now: Optional[datetime] = None) -
             end_minutes = now_minutes
         booked_minutes += max(end_minutes - start_minutes, 0)
 
-    remaining = target_minutes - booked_minutes
+    return booked_minutes
+
+
+def remaining_work_text(tasks, work_time: str, now: Optional[datetime] = None) -> str:
+    target_minutes = int(work_time[0:2]) * 60 + int(work_time[2:4])
+    remaining = target_minutes - booked_work_minutes(tasks, now)
     if remaining > 0:
         hours, mins = divmod(remaining, 60)
         return f'Remaining {hours:02d}:{mins:02d}'
@@ -73,12 +85,16 @@ def status_fragments():
 
         current = running_task(date)
         if current:
-            details = [format_elapsed(current.start)]
-            if current.tags:
-                details.append(f'[{current.tags}]')
-            if current.description:
-                details.append(current.description)
-            badge = ('class:mode.working', ' [Working] ')
+            if is_break(current):
+                badge = ('class:mode.break', ' [Break] ')
+                details = [format_elapsed(current.start)]
+            else:
+                badge = ('class:mode.working', ' [Working] ')
+                details = [format_elapsed(current.start)]
+                if current.tags:
+                    details.append(f'[{current.tags}]')
+                if current.description:
+                    details.append(current.description)
             status = ' ' + ' '.join(details)
         else:
             badge = ('class:mode.idle', ' [Idle] ')
@@ -232,6 +248,8 @@ class Session(object):
             self._help(args)
         elif name == 'date':
             self._select_date(args)
+        elif name == 'pause':
+            self._pause(args)
         elif name == 'settings' and not args:
             self._settings_editor()
         elif name in self._cli.commands:
@@ -261,6 +279,19 @@ class Session(object):
             return
 
         self.date = None if date == today() else date
+
+    def _pause(self, args: List[str]) -> None:
+        start_time = args[0] if args else str(WdcTime.now())
+        if not is_time_valid(start_time):
+            click.echo(f'{start_time} is not a valid time, use hhmm')
+            return
+
+        current = running_task(self.working_date)
+        if current and is_break(current):
+            click.echo('Already on break')
+            return
+
+        self._run('start', [start_time, '-t', BREAK_TAG])
 
     def _run(self, name: str, args: List[str]) -> None:
         command = self._cli.commands.get(name)

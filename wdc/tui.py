@@ -1,6 +1,7 @@
 import contextlib
 import io as streams
-from typing import Callable, List
+from datetime import datetime
+from typing import Callable, List, Optional
 
 import click
 from prompt_toolkit.application import Application
@@ -9,7 +10,7 @@ from prompt_toolkit.formatted_text import ANSI, split_lines, to_formatted_text
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import (ConditionalContainer, DynamicContainer, Float, FloatContainer,
-                                   FormattedTextControl, HSplit, Layout, VSplit, Window)
+                                   FormattedTextControl, HSplit, Layout, VSplit, Window, WindowAlign)
 from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.layout.utils import explode_text_fragments
 from prompt_toolkit.styles import DynamicStyle
@@ -17,9 +18,9 @@ from prompt_toolkit.widgets import Frame, TextArea
 
 from wdc.classes import WdcTask
 from wdc.controller.settings import get_setting
-from wdc.controller.work_day import list_tasks
+from wdc.controller.work_day import list_tasks, running_task
 from wdc.helper import io
-from wdc.interactive import Session, WdcCompleter, format_time, status_fragments
+from wdc.interactive import Session, WdcCompleter, booked_work_minutes, format_time, is_break, status_fragments
 from wdc.settings_dialog import settings_dialog
 from wdc.themes import get_theme
 from wdc.time import today
@@ -33,6 +34,63 @@ LOGO = [
     ('╱▙▄▄╱  ', '█ █ █ █  █ █   '),
     ('▔▔▌    ', '▀▄▀▄▀ █▄▄▀ ▀▄▄▄')
 ]
+
+BIG_DIGITS = {
+    '0': [' ███ ', '█   █', '█   █', '█   █', ' ███ '],
+    '1': ['  █  ', ' ██  ', '  █  ', '  █  ', ' ███ '],
+    '2': ['████ ', '    █', ' ███ ', '█    ', '█████'],
+    '3': ['████ ', '    █', ' ███ ', '    █', '████ '],
+    '4': ['█   █', '█   █', '█████', '    █', '    █'],
+    '5': ['█████', '█    ', '████ ', '    █', '████ '],
+    '6': [' ███ ', '█    ', '████ ', '█   █', ' ███ '],
+    '7': ['█████', '    █', '   █ ', '  █  ', '  █  '],
+    '8': [' ███ ', '█   █', ' ███ ', '█   █', ' ███ '],
+    '9': [' ███ ', '█   █', ' ████', '    █', ' ███ '],
+    ':': ['   ', ' █ ', '   ', ' █ ', '   '],
+    '-': ['     ', '     ', '█████', '     ', '     ']
+}
+
+
+def render_big_text(text: str) -> str:
+    rows = ['  '.join(BIG_DIGITS[ch][row] for ch in text) for row in range(5)]
+    return '\n'.join(rows)
+
+
+def current_break():
+    try:
+        current = running_task(today())
+        return current if current and is_break(current) else None
+    except Exception:
+        return None
+
+
+def break_countdown_fragments(now: Optional[datetime] = None):
+    task = current_break()
+    if not task:
+        return []
+
+    try:
+        break_minutes = int(get_setting('break_duration'))
+    except Exception:
+        break_minutes = 30
+
+    current = now or datetime.now()
+    started = current.replace(hour=int(task.start[0:2]), minute=int(task.start[2:4]), second=0, microsecond=0)
+    remaining = break_minutes * 60 - int((current - started).total_seconds())
+
+    sign = '-' if remaining < 0 else ''
+    total = abs(remaining)
+    hours, rem = divmod(total, 3600)
+    minutes, seconds = divmod(rem, 60)
+
+    if hours:
+        clock = f'{sign}{hours:02d}:{minutes:02d}:{seconds:02d}'
+    else:
+        clock = f'{sign}{minutes:02d}:{seconds:02d}'
+
+    style = 'class:countdown.over' if remaining < 0 else 'class:countdown'
+    label = 'Break overdue' if remaining < 0 else 'Break remaining'
+    return [(style, f'\n{render_big_text(clock)}\n'), ('', f'\n{label}  (/start or /end to finish)\n')]
 
 
 def current_style():
@@ -59,23 +117,46 @@ def header_text():
     return fragments[:-1]
 
 
+def progress_bar_fragments(tasks, width: int = 36):
+    try:
+        work_time = str(get_setting('work_time'))
+    except Exception:
+        work_time = '0745'
+
+    target_minutes = int(work_time[0:2]) * 60 + int(work_time[2:4])
+    booked = booked_work_minutes(tasks)
+    ratio = min(max(booked / target_minutes, 0.0), 1.0) if target_minutes > 0 else 1.0
+    filled = int(round(ratio * width))
+    percent = int(ratio * 100)
+
+    return [
+        ('', ' '),
+        ('class:progress.bar', '█' * filled),
+        ('class:progress.track', '░' * (width - filled)),
+        ('', f' {percent:3d}%\n\n')
+    ]
+
+
 def tasks_text():
     try:
         tasks = list_tasks(today(), False)
     except Exception:
         return [('', ' Cannot read the tasks')]
 
-    fragments = [('class:title', f' Today, {today()}\n\n')]
+    fragments = [('class:title', f' Today, {today()}\n')]
+    fragments += progress_bar_fragments(tasks)
 
     if not tasks:
         return fragments + [('', ' No tasks booked')]
 
-    row = ' {:<8}  {:<5}  {:<5}  {:<9.9}  {:.15}\n'
-    fragments.append(('bold', row.format('Id', 'Start', 'End', 'Tags', 'Description')))
+    row = ' {:<5}  {:<12.12}  {:.28}\n'
+    fragments.append(('bold', row.format('Start', 'Tags', 'Message')))
 
     for task in tasks:
-        end = format_time(task.end) if task.end else ''
-        fragments.append(('', row.format(task.id, format_time(task.start), end, task.tags, task.description)))
+        if is_break(task):
+            fragments.append(('', row.format(format_time(task.start), 'BREAK', '')))
+        else:
+            fragments.append(('', row.format(format_time(task.start), task.tags, task.description)))
 
     return fragments
 
@@ -128,6 +209,17 @@ class Tui(object):
             Window(FormattedTextControl(status_fragments), height=1, style='class:footer')
         ])
 
+        countdown = ConditionalContainer(
+            Frame(
+                Window(FormattedTextControl(break_countdown_fragments),
+                       align=WindowAlign.CENTER, dont_extend_height=True, dont_extend_width=True,
+                       style='class:countdown.box'),
+                title='Break',
+                style='class:countdown.box'
+            ),
+            filter=Condition(lambda: current_break() is not None and self._dialog is None)
+        )
+
         dialog = ConditionalContainer(
             DynamicContainer(lambda: self._dialog or Window()),
             filter=Condition(lambda: self._dialog is not None)
@@ -135,6 +227,7 @@ class Tui(object):
 
         return FloatContainer(body, floats=[
             Float(CompletionsMenu(max_height=10), xcursor=True, ycursor=True),
+            Float(countdown),
             Float(dialog)
         ])
 
