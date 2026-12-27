@@ -28,15 +28,20 @@ class SettingsFixture(unittest.TestCase):
     def test_defaults_without_file(self):
         self.assertEqual('0745', get_setting('work_time'))
         self.assertEqual(30, get_setting('break_duration'))
+        self.assertEqual('default', get_setting('theme'))
         self.assertIn('0745', self.run_cli('settings'))
 
     def test_set_and_reset(self):
         set_setting('work_time', '0800')
         set_setting('break_duration', '0')
-        self.assertEqual(('0800', 0), (get_setting('work_time'), get_setting('break_duration')))
+        set_setting('theme', 'LIGHT')
+        self.assertEqual(('0800', 0, 'light'),
+                         (get_setting('work_time'), get_setting('break_duration'), get_setting('theme')))
 
         reset_setting('work_time')
-        self.assertEqual(('0745', 0), (get_setting('work_time'), get_setting('break_duration')))
+        reset_setting('theme')
+        self.assertEqual(('0745', 0, 'default'),
+                         (get_setting('work_time'), get_setting('break_duration'), get_setting('theme')))
 
     def test_calc_uses_settings_and_options_win(self):
         self.run_cli('settings', 'set', 'work_time', '0800')
@@ -47,7 +52,8 @@ class SettingsFixture(unittest.TestCase):
         self.assertEqual('1500\n', self.run_cli('calc', '0800', '-d', '0600'))
 
     def test_invalid_input_stores_nothing(self):
-        for name, value in [('work_time', '800'), ('work_time', '0800x'), ('break_duration', '-1'), ('nope', '1')]:
+        for name, value in [('work_time', '800'), ('work_time', '0800x'),
+                            ('break_duration', '-1'), ('theme', 'neon'), ('nope', '1')]:
             self.assertRaises(ValueError, set_setting, name, value)
 
         self.assertFalse((self.home / 'settings.toml').exists())
@@ -70,6 +76,11 @@ class SettingsFixture(unittest.TestCase):
 
         self.assertTrue(self.type_into_dialog(f'{clear}\r'))
         self.assertEqual(('0745', 45), (get_setting('work_time'), get_setting('break_duration')))
+
+    def test_dialog_selects_theme(self):
+        # Tab to break_duration, Tab to theme radio list, Down to light, Enter to select, Tab to Save, Enter to save
+        self.assertTrue(self.type_into_dialog('\t\t\x1b[B\r\t\r'))
+        self.assertEqual('light', get_setting('theme'))
 
     def test_dialog_cancel_and_invalid_value_store_nothing(self):
         self.assertFalse(self.type_into_dialog('\x05\x150800\x03'))

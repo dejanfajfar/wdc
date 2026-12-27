@@ -12,14 +12,16 @@ from prompt_toolkit.layout import (ConditionalContainer, DynamicContainer, Float
                                    FormattedTextControl, HSplit, Layout, VSplit, Window)
 from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.layout.utils import explode_text_fragments
-from prompt_toolkit.styles import Style
+from prompt_toolkit.styles import DynamicStyle
 from prompt_toolkit.widgets import Frame, TextArea
 
 from wdc.classes import WdcTask
+from wdc.controller.settings import get_setting
 from wdc.controller.work_day import list_tasks
 from wdc.helper import io
-from wdc.interactive import Session, WdcCompleter, format_time, status_line
+from wdc.interactive import Session, WdcCompleter, format_time, status_fragments
 from wdc.settings_dialog import settings_dialog
+from wdc.themes import get_theme
 from wdc.time import today
 from wdc.version import app_version
 
@@ -32,15 +34,12 @@ LOGO = [
     ('▔▔▌    ', '▀▄▀▄▀ █▄▄▀ ▀▄▄▄')
 ]
 
-STYLE = Style.from_dict({
-    'header': 'bg:#00252d #ffffff',
-    'header.figure': '#89df95',
-    'header.name': 'bold',
-    'footer': 'reverse',
-    'title': 'bold #89df95',
-    'line': '#666666',
-    'selected': 'reverse'
-})
+
+def current_style():
+    try:
+        return get_theme(str(get_setting('theme')))
+    except Exception:
+        return get_theme('default')
 
 
 class CaptureStream(streams.StringIO):
@@ -104,10 +103,10 @@ class Tui(object):
         self.app = Application(
             layout=Layout(self._layout(), focused_element=self.input),
             key_bindings=self._bindings(),
-            style=STYLE,
+            style=DynamicStyle(current_style),
             full_screen=True,
             mouse_support=Condition(lambda: self._dialog is not None),
-            refresh_interval=30
+            refresh_interval=1
         )
 
     def _layout(self) -> FloatContainer:
@@ -126,7 +125,7 @@ class Tui(object):
             Window(FormattedTextControl(header_text), height=len(LOGO), style='class:header'),
             line(height=1, char='─'),
             VSplit([left, ConditionalContainer(right, filter=two_columns)]),
-            Window(FormattedTextControl(status_line), height=1, style='class:footer')
+            Window(FormattedTextControl(status_fragments), height=1, style='class:footer')
         ])
 
         dialog = ConditionalContainer(

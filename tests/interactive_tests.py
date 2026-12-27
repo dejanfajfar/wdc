@@ -11,9 +11,10 @@ from prompt_toolkit.input import DummyInput
 from prompt_toolkit.output import DummyOutput
 
 from wdc.controller.work_day import end_last_task, list_tasks, running_task, start_work_task
-from wdc.interactive import Session, WdcCompleter, status_line
+from wdc.interactive import Session, WdcCompleter, status_fragments, status_line
 from wdc.runner import cli
-from wdc.tui import Tui, tasks_text
+from wdc.themes import get_theme
+from wdc.tui import Tui, current_style, tasks_text
 
 
 class TempHomeFixture(unittest.TestCase):
@@ -76,10 +77,32 @@ class SessionFixture(TempHomeFixture):
         self.assertIsNone(self.session.date)
 
     def test_errors_do_not_end_the_session(self):
-        for line in ['/start', '/start 0800 -m "open', '/calc 99', '/nope', '/info x', 'hello']:
+        for line in ['/calc', '/start 0800 -m "open', '/calc 99', '/nope', '/info x', 'hello']:
             self.session.handle(line)
 
         self.assertTrue(self.session.running)
+
+    @freeze_time('2020-10-25 09:15')
+    def test_start_without_time_uses_current_time(self):
+        self.session.handle('/start')
+        task = list_tasks('2020-10-25', False)[0]
+
+        self.assertEqual(('0915', ''), (task.start, task.end))
+
+    @freeze_time('2020-10-25 10:30')
+    def test_start_with_options_only_uses_current_time(self):
+        self.session.handle('/start -t dev -m "quick task"')
+        task = list_tasks('2020-10-25', False)[0]
+
+        self.assertEqual(('1030', 'dev', 'quick task'), (task.start, task.tags, task.description))
+
+    @freeze_time('2020-10-25 12:45')
+    def test_end_without_time_uses_current_time(self):
+        self.session.handle('/start 0900')
+        self.session.handle('/end')
+        task = list_tasks('2020-10-25', False)[0]
+
+        self.assertEqual(('0900', '1245'), (task.start, task.end))
 
     def test_exit(self):
         self.session.handle('/exit')
@@ -99,11 +122,57 @@ class SessionFixture(TempHomeFixture):
 
     @freeze_time('2020-10-25 12:00')
     def test_status_line(self):
-        self.assertEqual(' No tasks today', status_line())
+        self.assertEqual(' [Idle] No tasks today', status_line())
 
         self.session.handle('/start 0800 -t dev -m review')
 
-        self.assertEqual(' Running since 08:00 [dev] review | Workday ends 16:15', status_line())
+        self.assertEqual(' [Working] 04:00 [dev] review | Remaining 03:45', status_line())
+
+        self.session.handle('/end -e 1000')
+
+        self.assertEqual(' [Idle] | Remaining 05:45', status_line())
+
+    def test_status_line_remaining_countdown(self):
+        self.session.handle('/settings set work_time 0800')
+
+        with freeze_time('2020-10-25 12:30'):
+            self.session.handle('/start 0800 -e 1000')
+            self.session.handle('/start 1030 -e 1230')
+            self.assertEqual(' [Idle] | Remaining 04:00', status_line())
+
+        with freeze_time('2020-10-25 16:30'):
+            self.session.handle('/start 1230 -e 1630')
+            self.assertEqual(' [Idle] | Done', status_line())
+
+        with freeze_time('2020-10-25 16:45'):
+            self.session.handle('/start 1630 -e 1645')
+            self.assertEqual(' [Idle] | Overtime 00:15', status_line())
+
+    @freeze_time('2020-10-25 12:00')
+    def test_status_line_mode_styles(self):
+        self.assertEqual('class:mode.idle', status_fragments()[0][0])
+
+        self.session.handle('/start 0800')
+        self.assertEqual('class:mode.working', status_fragments()[0][0])
+
+        self.session.handle('/end -e 1000')
+        self.assertEqual('class:mode.idle', status_fragments()[0][0])
+
+    def test_status_line_elapsed_precision(self):
+        with freeze_time('2020-10-25 12:00:00'):
+            self.session.handle('/start 1200')
+
+        with freeze_time('2020-10-25 12:05:32'):
+            self.assertIn(' 00:05:32 |', status_line())
+
+        with freeze_time('2020-10-25 12:14:59'):
+            self.assertIn(' 00:14:59 |', status_line())
+
+        with freeze_time('2020-10-25 12:15:00'):
+            self.assertIn(' 00:15 |', status_line())
+
+        with freeze_time('2020-10-25 11:30:00'):
+            self.assertIn(' 00:00:00 |', status_line())
 
     def test_settings_completion(self):
         completer = WdcCompleter(cli)
@@ -120,7 +189,7 @@ class SessionFixture(TempHomeFixture):
         self.session.handle('/settings set break_duration 0')
         self.session.handle('/start 0800')
 
-        self.assertTrue(status_line().endswith('Workday ends 16:00'))
+        self.assertTrue(status_line().endswith('Remaining 04:00'))
 
     def test_completion(self):
         self.session.handle('/start 0800 -t dev')
@@ -147,6 +216,15 @@ class TuiFixture(TempHomeFixture):
     def enter(self, line):
         self.tui.input.text = line
         self.tui.submit()
+
+    def test_dynamic_theme_follows_setting(self):
+        self.assertIs(get_theme('default'), current_style())
+
+        self.enter('/settings set theme light')
+        self.assertIs(get_theme('light'), current_style())
+
+        self.enter('/settings set theme mono')
+        self.assertIs(get_theme('mono'), current_style())
 
     def test_command_output_is_shown(self):
         self.enter('/calc 0800')

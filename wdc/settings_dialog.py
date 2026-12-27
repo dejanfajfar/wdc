@@ -2,7 +2,7 @@ from typing import Callable, Dict, Tuple
 
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import HSplit
-from prompt_toolkit.widgets import Button, Dialog, Label, TextArea
+from prompt_toolkit.widgets import Button, Dialog, Label, RadioList, TextArea
 
 from wdc.controller.settings import SETTINGS, get_setting, reset_setting, set_setting
 
@@ -27,9 +27,12 @@ def settings_dialog(on_close: Callable[[bool], None]) -> Tuple[HSplit, TextArea]
     old = {name: str(get_setting(name)) for name in SETTINGS}
     error = Label('')
 
+    def read_value(field) -> str:
+        return str(field.current_value) if isinstance(field, RadioList) else field.text
+
     def save(buffer=None):
         try:
-            save_settings(old, {name: field.text for name, field in fields.items()})
+            save_settings(old, {name: read_value(field) for name, field in fields.items()})
         except ValueError as invalid:
             error.text = str(invalid)
             return True
@@ -40,10 +43,13 @@ def settings_dialog(on_close: Callable[[bool], None]) -> Tuple[HSplit, TextArea]
     def cancel(event=None):
         on_close(False)
 
-    fields = {
-        name: TextArea(text=value, multiline=False, width=8, accept_handler=save, style='class:text-area')
-        for name, value in old.items()
-    }
+    fields = {}
+    for name, value in old.items():
+        choices = SETTINGS[name].choices
+        if choices:
+            fields[name] = RadioList(values=[(choice, choice) for choice in choices], default=value)
+        else:
+            fields[name] = TextArea(text=value, multiline=False, width=8, accept_handler=save, style='class:text-area')
 
     rows = []
     for name, setting in SETTINGS.items():

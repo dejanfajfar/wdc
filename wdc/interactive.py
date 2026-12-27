@@ -5,11 +5,10 @@ from typing import Callable, List, Optional
 import click
 from prompt_toolkit.completion import Completer, Completion
 
-from wdc.calculator import calc_workday_end
 from wdc.controller.settings import SETTINGS, get_setting
 from wdc.controller.work_day import list_tasks, running_task
 from wdc.helper import io
-from wdc.time import today
+from wdc.time import WdcTime, today
 
 SESSION_COMMANDS = {
     'date': 'Select the working date, without argument today',
@@ -24,31 +23,76 @@ def format_time(time: str) -> str:
     return f'{time[0:2]}:{time[2:4]}'
 
 
-def status_line() -> str:
+def format_elapsed(start: str, now: Optional[datetime] = None) -> str:
+    current = now or datetime.now()
+    started = current.replace(hour=int(start[0:2]), minute=int(start[2:4]), second=0, microsecond=0)
+    seconds = max(int((current - started).total_seconds()), 0)
+
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+
+    if seconds < 15 * 60:
+        return f'00:{minutes:02d}:{secs:02d}'
+
+    return f'{hours:02d}:{minutes:02d}'
+
+
+def remaining_work_text(tasks, work_time: str, now: Optional[datetime] = None) -> str:
+    current = now or datetime.now()
+    target_minutes = int(work_time[0:2]) * 60 + int(work_time[2:4])
+    now_minutes = current.hour * 60 + current.minute
+
+    booked_minutes = 0
+    for task in tasks:
+        start_minutes = int(task.start[0:2]) * 60 + int(task.start[2:4])
+        if task.end:
+            end_minutes = int(task.end[0:2]) * 60 + int(task.end[2:4])
+        else:
+            end_minutes = now_minutes
+        booked_minutes += max(end_minutes - start_minutes, 0)
+
+    remaining = target_minutes - booked_minutes
+    if remaining > 0:
+        hours, mins = divmod(remaining, 60)
+        return f'Remaining {hours:02d}:{mins:02d}'
+
+    if remaining == 0:
+        return 'Done'
+
+    hours, mins = divmod(-remaining, 60)
+    return f'Overtime {hours:02d}:{mins:02d}'
+
+
+def status_fragments():
     try:
         date = today()
         tasks = list_tasks(date, False)
 
         if not tasks:
-            return ' No tasks today'
+            return [('class:mode.idle', ' [Idle] '), ('', ' No tasks today')]
 
         current = running_task(date)
         if current:
-            details = [f'Running since {format_time(current.start)}']
+            details = [format_elapsed(current.start)]
             if current.tags:
                 details.append(f'[{current.tags}]')
             if current.description:
                 details.append(current.description)
-            status = ' '.join(details)
+            badge = ('class:mode.working', ' [Working] ')
+            status = ' ' + ' '.join(details)
         else:
-            status = 'No running task'
+            badge = ('class:mode.idle', ' [Idle] ')
+            status = ''
 
-        first_start = min(task.start[:4] for task in tasks)
-        workday_end = str(calc_workday_end(first_start, get_setting('break_duration'), get_setting('work_time')))
+        remaining = remaining_work_text(tasks, get_setting('work_time'))
 
-        return f' {status} | Workday ends {format_time(workday_end)}'
+        return [badge, ('', f'{status} | {remaining}')]
     except Exception:
-        return ' Cannot read the tasks or settings'
+        return [('', ' Cannot read the tasks or settings')]
+
+
+def status_line() -> str:
+    return ''.join(text for _, text in status_fragments()).replace('  ', ' ')
 
 
 def option_takes_value(command: click.Command, name: str) -> bool:
@@ -229,6 +273,9 @@ class Session(object):
 
             self._picker(tasks, lambda task_id: self._run_picked(name, args, task_id))
             return
+
+        if name == 'start' and '--help' not in args and not has_positional(command, args):
+            args = [str(WdcTime.now())] + args
 
         defaults = {command_name: {'date': self.working_date} for command_name in DATE_COMMANDS}
         self._cli.main([name] + args, prog_name='wdc', standalone_mode=False, default_map=defaults, obj={})

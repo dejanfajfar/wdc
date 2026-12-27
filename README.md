@@ -98,7 +98,7 @@ wdc> /end -e 1030
 ```
 
 - The view is full screen: a header with logo and version, the command output and input on the left, today's tasks on the right and the status line at the bottom. The right column is hidden below 100 columns. PageUp and PageDown scroll the output.
-- The status line shows the running task and the expected end of the workday (first start plus the work time and break from the settings).
+- The status line shows the current mode (`[Working]` / `[Idle]`), the running task's elapsed time and the remaining work time based on today's booked tasks and the `work_time` setting.
 - ```/info``` and ```/amend``` without an id let you pick a task.
 - ```/date 2020-10-25``` selects the working date, ```/date``` returns to today.
 - Commands, options, tags and task ids are completed, and the input history is kept in ```~/.wdc/history```.
@@ -118,6 +118,7 @@ wdc settings reset work_time
 |---|---|---|
 | ```work_time``` | ```0745``` | Duration of a workday (hhmm) |
 | ```break_duration``` | ```30``` | Duration of the break in minutes |
+| ```theme``` | ```default``` | Interactive mode theme (```default```, ```light```, ```mono```) |
 
 The values are stored in ```~/.wdc/settings.toml```.
 

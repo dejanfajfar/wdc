@@ -1,8 +1,9 @@
 import re
 from dataclasses import dataclass
-from typing import Callable, Union
+from typing import Callable, Tuple, Union
 
 from wdc.helper.io import read_settings, write_settings
+from wdc.themes import THEME_NAMES
 
 Value = Union[str, int]
 
@@ -21,16 +22,26 @@ def parse_break_duration(value: str) -> int:
     return int(value)
 
 
+def parse_theme(value: str) -> str:
+    name = value.lower()
+    if name not in THEME_NAMES:
+        raise ValueError(f'{value} is not a valid theme, available are: {", ".join(THEME_NAMES)}')
+
+    return name
+
+
 @dataclass(frozen=True)
 class Setting(object):
     default: Value
     description: str
     parse: Callable[[str], Value]
+    choices: Tuple[str, ...] = ()
 
 
 SETTINGS = {
     'work_time': Setting('0745', 'Duration of a workday (hhmm)', parse_work_time),
-    'break_duration': Setting(30, 'Duration of the break in minutes', parse_break_duration)
+    'break_duration': Setting(30, 'Duration of the break in minutes', parse_break_duration),
+    'theme': Setting('default', f'Interactive mode theme ({", ".join(THEME_NAMES)})', parse_theme, THEME_NAMES)
 }
 
 

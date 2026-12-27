@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - Full-screen interactive mode started with ```wdc```, featuring:
-  - Sticky header with logo and version, status footer with the running task and workday end
+  - Sticky header with logo and version, status footer with mode indicator (```[Working]``` / ```[Idle]```), live elapsed-time ticker (```00:MM:SS``` for the first 15 minutes, then ```HH:MM```) and remaining work time countdown based on booked tasks
   - Two-column layout with command output and input on the left (scrollable with PageUp/PageDown) and today's booked tasks on the right (hidden below 100 columns)
   - Slash commands (```/calc```, ```/start```, ```/end```, ```/list```, ```/info```, ```/amend```, ```/export```, ```/settings```, ```/date```, ```/help```, ```/exit```)
   - ```/date``` to select the working date for the session
+  - Optional start time for ```/start``` (defaults to the current time, same as ```/end``` without ```-e```)
   - Task picker for ```/info``` and ```/amend``` when no task id is given
   - Autocomplete for commands, options, tags, task ids and settings, plus persistent input history in ```~/.wdc/history```
-- ```settings``` command (and ```/settings``` modal dialog in interactive mode) to view, edit and reset ```work_time``` and ```break_duration``` in ```~/.wdc/settings.toml```, used by ```calc``` and the status line
+- ```settings``` command (and ```/settings``` modal dialog in interactive mode) to view, edit and reset ```work_time```, ```break_duration``` and ```theme``` in ```~/.wdc/settings.toml```
+- Live theming for interactive mode (```default```, ```light```, ```mono```) via the ```theme``` setting
 - ```prompt_toolkit``` runtime dependency
 - Feature specifications in ```doc/specs/```
 

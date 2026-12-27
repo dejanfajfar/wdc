@@ -16,11 +16,13 @@ Status: Implemented
 - The left column shows the output of the commands with the input below it. PageUp and PageDown scroll the output.
 - The right column shows the tasks booked today. It is hidden in terminals narrower than 100 columns.
 - The task picker and the settings dialog open on top of the view.
+- The theme can be switched live via the `theme` [setting](settings.md) (`default`, `light`, `mono`).
 - `wdc` without a command starts the session. `wdc <command>` works as before.
 - Commands start with `/` and take the same arguments and options as on the command line, for example `/start 0900 -t dev -m "code review"`.
 - `/calc`, `/start`, `/end`, `/list`, `/info`, `/amend`, `/export`, `/date`, `/help`, `/exit`.
 - `/date YYYY-MM-DD` selects the working date of the session, `/date` returns to today. It is the default date of `/start`, `/end`, `/list`, `/export` and the task picker, and is shown in the prompt. `-d` still overrides it.
-- A status line shows today's running task and the expected end of the workday: today's first start plus the `work_time` and `break_duration` [settings](settings.md).
+- `/start` without a start time uses the current time, including when only options like `-t` or `-m` are given. `/end` without `-e` already uses the current time.
+- A status line shows the current mode on the left in square brackets (`[Working]` when a task is running, `[Idle]` otherwise; `[Break]` is planned for later), today's running task (elapsed time: `00:MM:SS` for the first 15 minutes, then `HH:MM`, plus tags and message) and the remaining work time for today based on booked tasks and the `work_time` [setting](settings.md) (`Remaining HH:MM`, `Done`, or `Overtime HH:MM`).
 - `/info` and `/amend` without an id open a picker with the tasks of the working date. For `/amend` without options the chosen id is put into the prompt to add them.
 
 Changes to existing commands, also outside the session:
@@ -40,10 +42,15 @@ Changes to existing commands, also outside the session:
 - [x] Given `/exit` or Ctrl+D, when it is entered, then the session ends.
 - [x] Given a partly typed input, when completion is used, then matching commands, options, tags and task ids are offered.
 - [x] Given earlier input, including from previous sessions, when arrow up is pressed, then it is recalled.
-- [x] Given a running task, when the prompt is shown, then the status line shows its start, tags and message.
-- [x] Given tasks today, when the prompt is shown, then the status line shows the expected end of the workday.
+- [x] Given a running task, when the prompt is shown, then the status line shows `[Working]`, its elapsed time, tags and message.
+- [x] Given no running task, when the prompt is shown, then the status line shows `[Idle]`.
+- [x] Given a running task started less than 15 minutes ago, when the status line is shown, then elapsed time is displayed as `00:MM:SS` and refreshes every second.
+- [x] Given a running task started 15 or more minutes ago, when the status line is shown, then elapsed time is displayed as `HH:MM`.
+- [x] Given tasks today, when the prompt is shown, then the status line shows the remaining work time based on booked tasks (`Remaining HH:MM`, `Done`, or `Overtime HH:MM`).
 - [x] Given `/info` or `/amend` without an id, when it is entered, then a task can be chosen from a menu.
 - [x] Given `/date YYYY-MM-DD`, when a command without `-d` is entered, then it applies to that date.
+- [x] Given a session, when `/start` is entered without a start time (with or without options), then the current time is used.
+- [x] Given a session, when `/end` is entered without `-e`, then the current time is used.
 - [x] Given a running task, when a later task is started, then the running task ends at the new start time.
 - [x] Given a running task, when `end` is run, then that task is ended, regardless of what was written last.
 - [x] Given no running task, when `end` is run, then a warning is shown and nothing is stored.

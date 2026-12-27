@@ -25,6 +25,7 @@ The app reads and writes `~/.wdc`. When trying it out, set `HOME` to a temporary
 - `wdc/runner.py`: `click` commands, input validation and output
 - `wdc/interactive.py`: interactive session, completion and status line, runs the `click` commands
 - `wdc/tui.py`: full screen view of the interactive mode (`prompt_toolkit`)
+- `wdc/themes.py`: theme definitions for the interactive mode (`default`, `light`, `mono`)
 - `wdc/settings_dialog.py`: settings dialog of the interactive mode
 - `wdc/controller/`: task logic (`work_day.py`), export (`export_import.py`) and settings (`settings.py`, new settings go into `SETTINGS`)
 - `wdc/helper/io.py`: CSV persistence
