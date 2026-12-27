@@ -29,7 +29,7 @@ init:
 #
 # Runs unit tests defined in the wdc project
 test:
-	python -m unittest discover tests "*_tests.py"
+	FORCE_COLOR=1 python -m unittest discover tests "*_tests.py"
 
 #
 # Install the wdc from code
@@ -43,13 +43,12 @@ ci: pep8 lint test
 #
 # Creates distribution packages for the wdc
 dist: clean
-	python setup.py sdist --formats=gztar,zip
-	python setup.py bdist_wheel
+	python -m build
 
 #
 # Create only the wheel file fo pypi upload purposes
 whl: clean
-	python setup.py bdist_wheel
+	python -m build --wheel
 
 #
 # Removed all generated directories
