@@ -44,10 +44,11 @@ setup(
 
     include_package_data=True,
     distclass=BinaryDistribution,
+    python_requires='>=3.11',
     install_requires=[
-        'click',
-        'termtables',
-        'colored'
+        'click>=8.5',
+        'termtables>=0.2.4',
+        'colored>=2.3'
     ],
 
     classifiers=[

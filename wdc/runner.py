@@ -166,6 +166,7 @@ def cli(ctx, debug):
     required=True,
     help='The optional duration of the standard workday given in hhmm format')
 def calc(ctx, workday_start, break_duration, workday_duration):
+    """Calculate the end time of the working day"""
     wd_end = calc_workday_end(workday_start, break_duration, workday_duration)
 
     print(wd_end)
@@ -209,6 +210,7 @@ def calc(ctx, workday_start, break_duration, workday_duration):
     type=str,
     help='The date at which the task has happened')
 def start(ctx, task_start, end, tag, message, date):
+    """Start a new task"""
     if not is_time_valid(task_start):
         print_error(f'Start time {task_start} of the task is an impossible time')
         ctx.exit()
@@ -232,6 +234,7 @@ def start(ctx, task_start, end, tag, message, date):
     help='Show duplicates of time entries'
 )
 def list_all(ctx, date, all):
+    """List the tasks of a day"""
     tasks = list_tasks(date, all)
 
     tasks_to_print = []
@@ -266,6 +269,7 @@ def list_all(ctx, date, all):
     callback=validate_time_callback,
     help='The time at which the work task was finished')
 def end(ctx, date, end):
+    """Set the end time of the most recently written task"""
     end_last_task(date, end)
 
 
@@ -276,6 +280,7 @@ def end(ctx, date, end):
     type=str,
     callback=validate_taskid_callback)
 def info(ctx, task_id):
+    """Show a task and its history"""
     task_info = get_task_info(task_id)
 
     if task_info:
@@ -329,6 +334,7 @@ def info(ctx, task_id):
     type=str,
     help='The date at which the task has happened')
 def amend(ctx, task_id, start, end, tag, message, date):
+    """Change an existing task"""
     try:
         amend_task(task_id, tags=list(tag), start=start, end=end, message=message, date=date)
     except ValueError as error:
@@ -365,27 +371,17 @@ def amend(ctx, task_id, start, end, tag, message, date):
     show_default=True,
     type=bool,
     is_flag=True,
-    help='Determines that the content of the exported file should be outputted to stout')
+    help='Determines that the content of the exported file should be outputted to stdout')
 @click.option(
     '-r',
     '--raw',
     default=False,
     type=bool,
     is_flag=True,
-    help='Determines of all existing tasks should be returned or only the latest version of each'
+    help='Determines if all existing tasks should be returned or only the latest version of each'
 )
 def export(ctx, date, output, csv, pipe, raw):
-    """
-    The Export command implementation
-
-    :param ctx: The cli app context
-    :param date: The optional date to be exported (default is today)
-    :param output: The optional output file to which the tasks are to be exported
-    :param csv: Flag to denote that the export format should be CSV
-    :param pipe: A flag denoting that the export file content should be printed onto the stout stream
-    :param raw: If False then export only the latest version of each task. All if True
-    :return: Nothing
-    """
+    """Export the tasks of a day as JSON or CSV"""
     selected_export_type = ExportType.JSON
     if csv:
         selected_export_type = ExportType.CSV
