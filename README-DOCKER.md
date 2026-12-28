@@ -13,3 +13,5 @@ In order to run the image locally:
 ```
 $ docker run -it dejanfajfar/wdc sh
 ```
+
+In the container shell, use ```wdc statw [YYYY-Www]``` or ```wdc statm [YYYYMM]``` to see work time by day and tag for tasks logged in the container.

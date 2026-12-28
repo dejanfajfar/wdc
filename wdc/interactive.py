@@ -6,11 +6,10 @@ import click
 from prompt_toolkit.completion import Completer, Completion
 
 from wdc.controller.settings import SETTINGS, get_setting
-from wdc.controller.work_day import list_tasks, running_task
+from wdc.controller.work_day import BREAK_TAG, is_break, list_tasks, running_task, task_minutes
 from wdc.helper import io
 from wdc.time import WdcTime, is_time_valid, today
 
-BREAK_TAG = 'break'
 SESSION_COMMANDS = {
     'date': 'Select the working date, without argument today',
     'pause': 'End the active task and start a break',
@@ -19,10 +18,6 @@ SESSION_COMMANDS = {
 }
 DATE_COMMANDS = ['start', 'end', 'list', 'export']
 PICKER_COMMANDS = ['info', 'amend']
-
-
-def is_break(task) -> bool:
-    return BREAK_TAG in [tag.strip().lower() for tag in task.tags.split(',') if tag.strip()]
 
 
 def format_time(time: str) -> str:
@@ -47,18 +42,7 @@ def booked_work_minutes(tasks, now: Optional[datetime] = None) -> int:
     current = now or datetime.now()
     now_minutes = current.hour * 60 + current.minute
 
-    booked_minutes = 0
-    for task in tasks:
-        if is_break(task):
-            continue
-        start_minutes = int(task.start[0:2]) * 60 + int(task.start[2:4])
-        if task.end:
-            end_minutes = int(task.end[0:2]) * 60 + int(task.end[2:4])
-        else:
-            end_minutes = now_minutes
-        booked_minutes += max(end_minutes - start_minutes, 0)
-
-    return booked_minutes
+    return sum(task_minutes(task, now_minutes) for task in tasks if not is_break(task))
 
 
 def remaining_work_text(tasks, work_time: str, now: Optional[datetime] = None) -> str:
@@ -309,7 +293,8 @@ class Session(object):
             args = [str(WdcTime.now())] + args
 
         defaults = {command_name: {'date': self.working_date} for command_name in DATE_COMMANDS}
-        self._cli.main([name] + args, prog_name='wdc', standalone_mode=False, default_map=defaults, obj={})
+        self._cli.main([name] + args, prog_name='wdc', standalone_mode=False, default_map=defaults,
+                       obj={'working_date': self.working_date})
 
     def _run_picked(self, name: str, args: List[str], task_id: str) -> None:
         if name == 'amend' and not args:

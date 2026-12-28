@@ -6,6 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- ```statw``` and ```statm``` show work time by day and tag for an ISO week or a calendar month, including in interactive mode
 - Full-screen interactive mode started with ```wdc```, featuring:
   - Sticky header with logo and version, status footer with mode indicator (```[Working]``` / ```[Break]``` / ```[Idle]```), live elapsed-time ticker (```00:MM:SS``` for the first 15 minutes, then ```HH:MM```) and remaining work time countdown based on booked work tasks
   - Two-column layout with command output and input on the left (scrollable with PageUp/PageDown) and today's booked tasks on the right (hidden below 100 columns)

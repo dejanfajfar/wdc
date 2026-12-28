@@ -1,5 +1,8 @@
 import os
+import re
 import sys
+from calendar import monthrange
+from datetime import date
 from typing import List
 
 import click
@@ -10,12 +13,14 @@ from colored import fg, bg, attr
 from wdc.classes import WdcTask
 from wdc.controller.settings import SETTINGS, get_setting, set_setting, reset_setting
 from wdc.controller.export_import import export_tasks, ExportType
+from wdc.controller.work_day import (start_work_task, list_tasks, end_last_task, WdcTaskInfo, get_task_info,
+                                     amend_task, work_statistics)
 from wdc.exceptions import WdcError
+from wdc.interactive import format_time
 from wdc.time import is_time_valid, is_date_valid, today, WdcTime
 from wdc.tui import run_session
 from wdc.version import app_version
 from wdc.calculator import calc_workday_end
-from wdc.controller.work_day import start_work_task, list_tasks, end_last_task, WdcTaskInfo, get_task_info, amend_task
 
 
 def setting_value(name):
@@ -270,6 +275,69 @@ def list_all(ctx, date, all):
         header=['Id', 'Date', 'Start', 'End', 'Tags', 'Description'],
         style=tt.styles.thin_thick
     )
+
+
+def format_duration(minutes: int) -> str:
+    return f'{minutes // 60:02d}:{minutes % 60:02d}'
+
+
+def print_statistics(first: date, last: date):
+    days = work_statistics(first.isoformat(), last.isoformat())
+    if not days:
+        print_warning('No statistics for this period')
+        return
+
+    dates = sorted(days)
+    print(f'Work time from {dates[0]} to {dates[-1]}')
+    rows = []
+    for day in dates:
+        stats = days[day]
+        rows.append([day, format_time(stats.start), format_time(stats.end) if stats.end else '',
+                     format_duration(stats.minutes)])
+    tt.print(rows, header=['Date', 'Start', 'End', 'Duration'], style=tt.styles.thin_thick)
+    print(f'Total work time: {format_duration(sum(stats.minutes for stats in days.values()))}')
+
+    tags = sorted({tag for stats in days.values() for tag in stats.tags})
+    if tags:
+        rows = [[day] + [format_duration(days[day].tags[tag]) if tag in days[day].tags else '' for tag in tags]
+                for day in dates]
+        tt.print(rows, header=['Date'] + tags, style=tt.styles.thin_thick)
+
+
+@cli.command()
+@click.argument('week', required=False)
+@click.pass_context
+def statw(ctx, week):
+    """Show work time by day and tag for an ISO week (YYYY-Www, default: current week)."""
+    if week is None:
+        year, number, _ = date.fromisoformat(ctx.obj.get('working_date') or today()).isocalendar()
+    elif re.fullmatch(r'[0-9]{4}-W[0-9]{2}', week):
+        year, number = map(int, week.split('-W'))
+    else:
+        raise click.BadParameter('Use YYYY-Www', param_hint='WEEK')
+    try:
+        first = date.fromisocalendar(year, number, 1)
+        last = date.fromisocalendar(year, number, 7)
+    except ValueError:
+        raise click.BadParameter('Use a valid ISO week (YYYY-Www)', param_hint='WEEK')
+    print_statistics(first, last)
+
+
+@cli.command()
+@click.argument('month', required=False)
+@click.pass_context
+def statm(ctx, month):
+    """Show work time by day and tag for a month (YYYYMM, default: current month)."""
+    if month is None:
+        first = date.fromisoformat(ctx.obj.get('working_date') or today()).replace(day=1)
+    else:
+        if not re.fullmatch(r'[0-9]{6}', month):
+            raise click.BadParameter('Use YYYYMM', param_hint='MONTH')
+        try:
+            first = date.fromisoformat(month + '01')
+        except ValueError:
+            raise click.BadParameter('Use a valid month (YYYYMM)', param_hint='MONTH')
+    print_statistics(first, first.replace(day=monthrange(first.year, first.month)[1]))
 
 
 @cli.command()
