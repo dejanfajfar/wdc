@@ -13,7 +13,7 @@ from wdc.time import WdcTime, is_time_valid, today
 BREAK_TAG = 'break'
 SESSION_COMMANDS = {
     'date': 'Select the working date, without argument today',
-    'pause': 'End the active task and start a break',
+    'break': 'End the active task and start a break',
     'help': 'Show the commands or the help of a command',
     'exit': 'Leave the session'
 }
@@ -248,8 +248,8 @@ class Session(object):
             self._help(args)
         elif name == 'date':
             self._select_date(args)
-        elif name == 'pause':
-            self._pause(args)
+        elif name == 'break':
+            self._break(args)
         elif name == 'settings' and not args:
             self._settings_editor()
         elif name in self._cli.commands:
@@ -280,7 +280,7 @@ class Session(object):
 
         self.date = None if date == today() else date
 
-    def _pause(self, args: List[str]) -> None:
+    def _break(self, args: List[str]) -> None:
         start_time = args[0] if args else str(WdcTime.now())
         if not is_time_valid(start_time):
             click.echo(f'{start_time} is not a valid time, use hhmm')

@@ -196,7 +196,7 @@ class Tui(object):
 
         two_columns = Condition(lambda: self.app.output.get_size().columns >= MIN_TWO_COLUMN_WIDTH)
 
-        left = HSplit([self._output, line(height=1, char='─'), self.input])
+        left = HSplit([self.input, line(height=1, char='─'), self._output])
         right = VSplit([
             line(width=1, char='│'),
             Window(FormattedTextControl(tasks_text), width=TASK_COLUMN_WIDTH)

@@ -99,7 +99,7 @@ wdc> /end -e 1030
 
 - The view is full screen: a header with logo and version, the command output and input on the left, today's tasks on the right and the status line at the bottom. The right column is hidden below 100 columns. PageUp and PageDown scroll the output.
 - The status line shows the current mode (`[Working]` / `[Break]` / `[Idle]`), the running task's elapsed time and the remaining work time based on today's booked work tasks (breaks excluded) and the `work_time` setting.
-- ```/pause [hhmm]``` ends the active task and starts a break; starting a new task returns to `[Working]`, ```/end``` ends the break and switches to `[Idle]`.
+- ```/break [hhmm]``` ends the active task and starts a break; starting a new task returns to `[Working]`, ```/end``` ends the break and switches to `[Idle]`.
 - ```/info``` and ```/amend``` without an id let you pick a task.
 - ```/date 2020-10-25``` selects the working date, ```/date``` returns to today.
 - Commands, options, tags and task ids are completed, and the input history is kept in ```~/.wdc/history```.

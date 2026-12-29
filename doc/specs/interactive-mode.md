@@ -13,16 +13,16 @@ Status: Implemented
 
 ## Behaviour
 - The session is a full screen view: a header with the logo and version, two columns and the status line as footer.
-- The left column shows the output of the commands with the input below it. PageUp and PageDown scroll the output.
+- The left column shows the command input at the top (below the header) with the output below it. PageUp and PageDown scroll the output.
 - The right column shows today's date, a workday progress bar (based on booked work time vs. `work_time`, breaks excluded) and the tasks booked today with `Start`, `Tags` and `Message` columns (break entries show `BREAK` in `Tags` with no message). It is hidden in terminals narrower than 100 columns.
 - The task picker and the settings dialog open on top of the view.
 - The theme can be switched live via the `theme` [setting](settings.md) (`default`, `light`, `mono`).
 - `wdc` without a command starts the session. `wdc <command>` works as before.
 - Commands start with `/` and take the same arguments and options as on the command line, for example `/start 0900 -t dev -m "code review"`.
-- `/calc`, `/start`, `/end`, `/list`, `/info`, `/amend`, `/export`, `/date`, `/pause`, `/help`, `/exit`.
+- `/calc`, `/start`, `/end`, `/list`, `/info`, `/amend`, `/export`, `/date`, `/break`, `/help`, `/exit`.
 - `/date YYYY-MM-DD` selects the working date of the session, `/date` returns to today. It is the default date of `/start`, `/end`, `/list`, `/export` and the task picker, and is shown in the prompt. `-d` still overrides it.
 - `/start` without a start time uses the current time, including when only options like `-t` or `-m` are given. `/end` without `-e` already uses the current time.
-- `/pause [hhmm]` ends the active task and starts a break entry (tagged `break`), switching the mode to `[Break]`. Without a time, the current time is used. While on break (and no dialog is open), a large countdown timer displays the remaining time from the `break_duration` setting (showing `-MM:SS` once overdue). Starting a new task ends the break and switches back to `[Working]`. Calling `/end` ends the break and switches to `[Idle]`. Both dismiss the countdown.
+- `/break [hhmm]` ends the active task and starts a break entry (tagged `break`), switching the mode to `[Break]`. Without a time, the current time is used. While on break (and no dialog is open), a large countdown timer displays the remaining time from the `break_duration` setting (showing `-MM:SS` once overdue). Starting a new task ends the break and switches back to `[Working]`. Calling `/end` ends the break and switches to `[Idle]`. Both dismiss the countdown.
 - A status line shows the current mode on the left in square brackets (`[Working]` when a work task is running, `[Break]` when a break is running, `[Idle]` otherwise), the running task's elapsed time (`00:MM:SS` for the first 15 minutes, then `HH:MM`, plus tags and message) and the remaining work time for today based on booked work tasks (breaks excluded) and the `work_time` [setting](settings.md) (`Remaining HH:MM`, `Done`, or `Overtime HH:MM`).
 - `/info` and `/amend` without an id open a picker with the tasks of the working date. For `/amend` without options the chosen id is put into the prompt to add them.
 
@@ -45,7 +45,7 @@ Changes to existing commands, also outside the session:
 - [x] Given earlier input, including from previous sessions, when arrow up is pressed, then it is recalled.
 - [x] Given a running task, when the prompt is shown, then the status line shows `[Working]`, its elapsed time, tags and message.
 - [x] Given no running task, when the prompt is shown, then the status line shows `[Idle]`.
-- [x] Given a running task, when `/pause` is entered, then the task ends, a break starts and the mode switches to `[Break]`.
+- [x] Given a running task, when `/break` is entered, then the task ends, a break starts and the mode switches to `[Break]`.
 - [x] Given `[Break]` mode, when `/start` is entered, then the break ends and the mode switches to `[Working]`.
 - [x] Given `[Break]` mode, when `/end` is entered, then the break ends and the mode switches to `[Idle]`.
 - [x] Given a break entry today, when remaining work time is calculated, then the break duration is not counted as worked time.
