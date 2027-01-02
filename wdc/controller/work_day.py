@@ -1,9 +1,49 @@
-from wdc.helper.io import read_all_tasks, write_task, find_tasks, array_to_tags_string
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+from wdc.helper.io import read_all_tasks, read_every_task, write_task, find_tasks, array_to_tags_string
 from wdc.classes import WdcTask
 from wdc.helper.hash import generate_hash
 from wdc.time import WdcTime, today, is_date_valid, is_time_valid, timestamp
 
-from typing import List, Optional
+BREAK_TAG = 'break'
+
+
+def is_break(task: WdcTask) -> bool:
+    return any(tag.strip().lower() == BREAK_TAG for tag in task.tags.split(','))
+
+
+def task_minutes(task: WdcTask, open_end: Optional[int] = None) -> int:
+    start = int(task.start[:2]) * 60 + int(task.start[2:4])
+    end = int(task.end[:2]) * 60 + int(task.end[2:4]) if task.end else open_end
+    return max(end - start, 0) if end is not None else 0
+
+
+@dataclass
+class DayStatistics:
+    start: str
+    end: str = ''
+    minutes: int = 0
+    tags: Counter[str] = field(default_factory=Counter)
+
+
+def work_statistics(first: str, last: str) -> dict[str, DayStatistics]:
+    days = {}
+    # An amendment can move a task to a different monthly file.
+    for task in latest_versions(read_every_task()):
+        if not first <= task.date <= last or is_break(task):
+            continue
+
+        day = days.setdefault(task.date, DayStatistics(task.start))
+        day.start = min(day.start, task.start)
+        day.end = max(day.end, task.end)
+        minutes = task_minutes(task)
+        day.minutes += minutes
+        for tag in {tag.strip() for tag in task.tags.split(',') if tag.strip()}:
+            day.tags[tag] += minutes
+
+    return days
 
 
 class WdcTaskInfo(object):

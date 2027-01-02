@@ -22,12 +22,12 @@ One file per feature, based on [`_template.md`](_template.md), which follows thi
 | [date-and-time](date-and-time.md) | Input formats |
 | [interactive-mode](interactive-mode.md) | Interactive session |
 | [settings](settings.md) | View and change settings |
+| [statistics](statistics.md) | Weekly and monthly statistics |
 
 ## Draft
 
 | Spec | Feature | Source |
 |---|---|---|
-| [statistics](statistics.md) | Weekly and monthly statistics | issue #15 |
 | [task-duration](task-duration.md) | Duration of a task | `doc/TODO.md` |
 | [list-rounded-table](list-rounded-table.md) | Rounded table for `list` | `doc/TODO.md` |
 | [info-task-picker](info-task-picker.md) | Select a task from a menu | `doc/TODO.md` |
