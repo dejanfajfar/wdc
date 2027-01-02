@@ -54,6 +54,9 @@ You can also apply tags to the tasks beeing logged
 $ wdc start 1300 -m 'A tagged task' -t tag01 -t tag02
 ```
 
+Use ```wdc statw``` or ```wdc statm``` to see this week's or month's work time by day and tag.
+For a specific period, use ```wdc statw 2020-W53``` or ```wdc statm 202101```.
+
 # Interactive mode
 
 Run ```wdc``` without a command and enter commands such as ```/start 0900```. ```/help``` lists them.

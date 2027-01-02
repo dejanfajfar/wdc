@@ -24,12 +24,12 @@ One file per feature, named `NNN-slug.md` with a permanent 3-digit sequential ID
 | 009 | [009-date-and-time](009-date-and-time.md) | Input formats | CLI, Interactive |
 | 010 | [010-interactive-mode](010-interactive-mode.md) | Interactive session | Interactive |
 | 011 | [011-settings](011-settings.md) | View and change settings | CLI, Interactive |
+| 012 | [012-statistics](012-statistics.md) | Weekly and monthly statistics | CLI, Interactive |
 
 ## Draft
 
 | ID | Spec | Feature | Availability | Source |
 |---|---|---|---|---|
-| 012 | [012-statistics](012-statistics.md) | Weekly and monthly statistics | CLI, Interactive | issue #15 |
 | 013 | [013-task-duration](013-task-duration.md) | Duration of a task | TBD | `doc/TODO.md` |
 | 014 | [014-list-rounded-table](014-list-rounded-table.md) | Rounded table for `list` | CLI, Interactive | `doc/TODO.md` |
 | 015 | [015-info-task-picker](015-info-task-picker.md) | Select a task from a menu | CLI | `doc/TODO.md` |

@@ -235,7 +235,7 @@ class SessionFixture(TempHomeFixture):
             return [c.text for c in completer.get_completions(Document(text), CompleteEvent())]
 
         self.assertEqual([], complete(''))
-        self.assertEqual(['/start'], complete('/st'))
+        self.assertEqual(['/start', '/statm', '/statw'], complete('/st'))
         self.assertEqual(['dev'], complete('/start 0900 -t '))
         self.assertIn('--message', complete('/start 0900 --m'))
         self.assertEqual(1, len(complete('/info ')))

@@ -148,6 +148,21 @@ The values are stored in ```~/.wdc/settings.toml```.
 - ```wdc export``` - Export tasks information
 
   [Documentation](https://github.com/dejanfajfar/wdc/wiki/com-export#export-command) | [Samples](https://github.com/dejanfajfar/wdc/wiki/com-export#examples)
+- ```wdc statw [YYYY-Www]``` - Show work time for an ISO week (Monday through Sunday).
+- ```wdc statm [YYYYMM]``` - Show work time for a calendar month.
+
+### Weekly and monthly statistics
+
+```bash
+wdc statw 2020-W53   # 28 December 2020 through 3 January 2021
+wdc statm 202101     # January 2021
+```
+
+Omit the argument for the current week or month. In interactive mode, ```/statw``` and ```/statm``` use the working date selected with ```/date```.
+
+Each day shows its first start, last recorded end and sum of task durations. Gaps and breaks do not count.
+Open tasks contribute ```00:00```. Only the latest version of each task counts, even if it moved to another month.
+The second table shows time per tag. A task with two tags counts once in the total and in full under each tag.
 
 ## Data and limitations
 
