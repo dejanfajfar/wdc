@@ -53,17 +53,17 @@ Known limitations are listed in `README.md` under "Data and limitations". Update
 
 ## Specs
 
-Every feature has a spec in `doc/specs/`, indexed in `doc/specs/README.md`.
+Every feature has a spec in `doc/specs/`, named `NNN-slug.md` with a permanent 3-digit ID, and indexed in `doc/specs/README.md`. Use the `wdc-spec` skill (`.opencode/skills/wdc-spec/SKILL.md`) when working on specs.
 
 Collecting:
 
-- A new feature or idea gets its own file based on `doc/specs/_template.md`, with status `Draft`, and a row in the index
+- A new feature or idea gets its own `NNN-slug.md` file based on `doc/specs/_template.md`, with status `Draft`, and a row in the index
 - Put undecided points under "Open Questions" instead of guessing
 
 Implementing:
 
 - Write or update the spec before changing code, and resolve its open questions with the user first
-- Stay within "Goal" and "Non-goals"
+- Stay within the "Functional Requirements" and "Non-goals"
 - Cover the acceptance criteria and edge cases with tests
 - Tick a criterion only once the behaviour is verified
 - When done, set the status to `Implemented` and move the row to the "Implemented" table in the index

@@ -1,37 +1,43 @@
-# Interactive mode
+# 010 — Interactive mode
 
-Status: Implemented
+- **Status:** Implemented
+- **Availability:** Interactive
+- **Related:** [002-start](002-start.md), [003-end](003-end.md), [005-info](005-info.md), [006-amend](006-amend.md), [011-settings](011-settings.md)
 
-## Goal
-- Log and review work in a running session, similar to the Gemini or Copilot CLI, without typing `wdc` for every command.
+## Executive Summary
+
+Provides a full-screen interactive session (started by running `wdc` with no subcommand) so users can log and review work continuously without retyping `wdc` for every command.
+
+## Application Context
+
+- **Entry point:** Running `wdc` without a subcommand in an interactive terminal.
+- **Storage:** Reads/writes task data in `~/.wdc/YYYYMM.csv`, settings in `~/.wdc/settings.toml`, and command history in `~/.wdc/history`.
+- **Implementation:** `wdc/interactive.py`, `wdc/tui.py`, `wdc/themes.py`, `wdc/settings_dialog.py` (built with `prompt_toolkit`, a runtime dependency).
+
+## Functional Requirements
+
+- **FR-1:** Render a full-screen view with a header (logo and real version), two columns, and a footer status line; hide the right column when the terminal is narrower than 100 columns.
+- **FR-2:** In the left column, show the command input at the top and scrollable output below (PageUp/PageDown); keep the header, right column, and footer fixed while scrolling.
+- **FR-3:** In the right column, show today's date, a workday progress bar (booked work time vs. `work_time`, breaks excluded), and today's tasks (`Start`, `Tags`, `Message`; break entries show `BREAK` in `Tags` with no message).
+- **FR-4:** Support slash commands mirroring the CLI (`/calc`, `/start`, `/end`, `/list`, `/info`, `/amend`, `/export`, `/settings`) plus session commands (`/date`, `/break`, `/help`, `/exit`), keeping the session running after command errors.
+- **FR-5:** Provide tab completion (commands, options, tags, task ids) and persistent input history recalled with arrow up (`~/.wdc/history`).
+- **FR-6:** `/date YYYY-MM-DD` sets the session's working date (shown in the prompt and used as default for `/start`, `/end`, `/list`, `/export`, and the task picker); `/date` returns to today, and `-d` still overrides it.
+- **FR-7:** `/start` without a start time (including when only options like `-t` or `-m` are given) and `/end` without `-e` use the current time.
+- **FR-8:** `/break [hhmm]` ends the active task and starts a break entry (tagged `break`), switching to `[Break]` mode and showing a large countdown from `break_duration` (`-MM:SS` once overdue); `/start` ends the break and switches to `[Working]`, `/end` ends the break and switches to `[Idle]`, and both dismiss the countdown.
+- **FR-9:** Display a footer status line with the current mode (`[Working]`, `[Break]`, or `[Idle]`), the running task's elapsed time (`00:MM:SS` refreshed every second for the first 15 minutes, then `HH:MM`, plus tags and message), and remaining work time for today (`Remaining HH:MM`, `Done`, or `Overtime HH:MM`) excluding breaks.
+- **FR-10:** `/info` and `/amend` without an id open a task picker overlay for the working date; for `/amend` without options, insert the chosen id into the prompt.
+- **FR-11:** Support live theme switching via the `theme` [setting](011-settings.md) (`default`, `light`, `mono`), and open the settings dialog on top of the view.
+- **FR-12:** Apply the shared task rules also outside the session: `start` ends the running task of the same day unless it started later; `end` ends the open task with the latest start.
 
 ## Non-goals
+
 - Natural language input or any AI model.
 - Mouse control outside the dialogs.
 - Choosing what the columns show.
 - Changing the data format.
 
-## Behaviour
-- The session is a full screen view: a header with the logo and version, two columns and the status line as footer.
-- The left column shows the command input at the top (below the header) with the output below it. PageUp and PageDown scroll the output.
-- The right column shows today's date, a workday progress bar (based on booked work time vs. `work_time`, breaks excluded) and the tasks booked today with `Start`, `Tags` and `Message` columns (break entries show `BREAK` in `Tags` with no message). It is hidden in terminals narrower than 100 columns.
-- The task picker and the settings dialog open on top of the view.
-- The theme can be switched live via the `theme` [setting](settings.md) (`default`, `light`, `mono`).
-- `wdc` without a command starts the session. `wdc <command>` works as before.
-- Commands start with `/` and take the same arguments and options as on the command line, for example `/start 0900 -t dev -m "code review"`.
-- `/calc`, `/start`, `/end`, `/list`, `/info`, `/amend`, `/export`, `/date`, `/break`, `/help`, `/exit`.
-- `/date YYYY-MM-DD` selects the working date of the session, `/date` returns to today. It is the default date of `/start`, `/end`, `/list`, `/export` and the task picker, and is shown in the prompt. `-d` still overrides it.
-- `/start` without a start time uses the current time, including when only options like `-t` or `-m` are given. `/end` without `-e` already uses the current time.
-- `/break [hhmm]` ends the active task and starts a break entry (tagged `break`), switching the mode to `[Break]`. Without a time, the current time is used. While on break (and no dialog is open), a large countdown timer displays the remaining time from the `break_duration` setting (showing `-MM:SS` once overdue). Starting a new task ends the break and switches back to `[Working]`. Calling `/end` ends the break and switches to `[Idle]`. Both dismiss the countdown.
-- A status line shows the current mode on the left in square brackets (`[Working]` when a work task is running, `[Break]` when a break is running, `[Idle]` otherwise), the running task's elapsed time (`00:MM:SS` for the first 15 minutes, then `HH:MM`, plus tags and message) and the remaining work time for today based on booked work tasks (breaks excluded) and the `work_time` [setting](settings.md) (`Remaining HH:MM`, `Done`, or `Overtime HH:MM`).
-- `/info` and `/amend` without an id open a picker with the tasks of the working date. For `/amend` without options the chosen id is put into the prompt to add them.
-
-Changes to existing commands, also outside the session:
-- `start` ends the running task of the same day at the new start time, unless that task started later.
-- `end` ends the running task of the day, which is the open task with the latest start.
-- Built with `prompt_toolkit`, which becomes a new runtime dependency.
-
 ## Acceptance Criteria
+
 - [x] Given a terminal, when the session starts, then header, both columns and footer fill the screen.
 - [x] Given long output, when it is scrolled, then the header, right column and footer stay in place.
 - [x] Given a task is written, when the view is updated, then the right column shows it.
@@ -63,6 +69,7 @@ Changes to existing commands, also outside the session:
 - [x] Given a task is written during a session, when it is stored, then it has the time of writing as timestamp.
 
 ## Edge Cases
+
 - null/empty: empty input does nothing; without tasks the status line says so and the picker shows "No tasks found".
 - duplicates/idempotency: same as the command line.
 - concurrency/race: the files can be changed by another terminal, so they are read again for every command and status update.
